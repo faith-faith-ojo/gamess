@@ -132,6 +132,20 @@
     .votes button.lead { border-color: var(--red); background: rgba(255, 79, 123, .1); }
     .votes button span { font-size: 13px; color: var(--muted); }
 
+    .menu-btn { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--surface2); font-size: 15px; }
+    .dots { flex: 1; justify-content: flex-end; max-width: 190px; }
+    .dots span { flex: 1; max-width: 22px; }
+    .vrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 58px; padding: 0 8px 0 16px; border-radius: 16px; background: var(--surface); border: 2px solid transparent; font-size: 17px; }
+    .vrow.lead { border-color: var(--red); background: rgba(255, 79, 123, .1); }
+    .vrow .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .vrow button:disabled { opacity: .3; }
+    .tally { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-radius: 14px; background: rgba(0,0,0,.25); font-size: 15px; }
+    .tally b { font-size: 18px; }
+    .tally.full b { color: var(--yellow); }
+    .modal { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(5, 3, 10, .7); }
+    .modal[hidden] { display: none; }
+    .modal-box { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; padding: 22px 18px calc(env(safe-area-inset-bottom) + 18px); border-radius: 26px; background: #1d1428; border: 1.5px solid var(--edge); animation: inn .25s ease both; }
+
     /* result */
     .score { display: flex; flex-direction: column; gap: 8px; }
     .score div { display: flex; justify-content: space-between; font-size: 16px; }
@@ -197,8 +211,11 @@
   <!-- ============ 2. PASS + REVEAL ============ -->
   <section class="screen" id="s-pass">
     <div class="topbar">
-      <p class="muted" id="pass-step">Player 1 of 5</p>
-      <div class="dots" id="dots"></div>
+      <button type="button" class="menu-btn" data-menu aria-label="Open game menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:1">
+        <p class="muted" id="pass-step" style="font-size:14px">Player 1 of 5</p>
+        <div class="dots" id="dots" style="display:flex;gap:5px;width:100%"></div>
+      </div>
     </div>
     <div class="grow center" style="display:flex;flex-direction:column;gap:6px">
       <p class="muted">Pass the phone to</p>
@@ -220,6 +237,7 @@
 
   <!-- ============ 3. DISCUSS + VOTE ============ -->
   <section class="screen" id="s-discuss">
+    <div class="topbar"><button type="button" class="menu-btn" data-menu aria-label="Open game menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button></div>
     <div class="panel center" style="gap:6px">
       <p class="label">Discussion</p>
       <p class="big timer" id="timer" role="timer">3:00</p>
@@ -230,7 +248,8 @@
       <p>Who is the imposter?</p>
       <button class="muted" id="clear-votes" style="background:none;font-size:14px;padding:10px 0">Reset votes</button>
     </div>
-    <p class="muted" style="font-size:14px;margin-top:-10px">Tap a name once for each vote.</p>
+    <p class="muted" style="font-size:14px;margin-top:-10px">Everyone votes once. Use + and − to add votes to a name.</p>
+    <div class="tally" id="tally"><span>Votes</span><b id="tally-num">0 / 5</b></div>
     <div class="votes" id="votes"></div>
     <p class="error" id="vote-msg" role="alert"></p>
     <div class="grow"></div>
@@ -239,6 +258,7 @@
 
   <!-- ============ 4. RESULT ============ -->
   <section class="screen" id="s-result">
+    <div class="topbar"><button type="button" class="menu-btn" data-menu aria-label="Open game menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button></div>
     <div class="grow center" style="display:flex;flex-direction:column;gap:10px" id="result-top"></div>
     <div id="guess-box" class="panel center" style="gap:12px"></div>
     <div class="panel" id="score-box">
@@ -252,6 +272,16 @@
   </section>
 
 </main>
+
+<!-- ============ IN-GAME MENU ============ -->
+<div class="modal" id="menu" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+    <p class="big" id="menu-title" style="font-size:28px;text-align:center;margin-bottom:6px">Game menu</p>
+    <button class="btn yellow" id="m-continue">Continue game</button>
+    <button class="btn ghost" id="m-restart">Restart round (new word)</button>
+    <button class="btn ghost" id="m-setup">Imposter menu</button>
+  </div>
+</div>
 
 <script src="words.js"></script>
 <script>
@@ -464,19 +494,35 @@ $("pause").onclick = () => {
   $("pause").textContent = paused ? "Resume" : "Pause";
 };
 
+// total votes must be exactly the number of players (one vote each)
+const totalVotes = () => Object.values(round.votes).reduce((a, b) => a + b, 0);
+
 function renderVotes() {
+  const n = settings.players.length;
+  const total = totalVotes();
   const max = Math.max(...Object.values(round.votes));
   $("votes").innerHTML = settings.players.map((p) => {
     const v = round.votes[p];
-    return `<button type="button" data-vote="${esc(p)}" class="${max > 0 && v === max ? "lead" : ""}">${esc(p)}<span>${v} vote${v === 1 ? "" : "s"}</span></button>`;
+    return `<div class="vrow ${max > 0 && v === max ? "lead" : ""}">
+      <span class="name">${esc(p)}</span>
+      <div class="stepper">
+        <button type="button" data-minus="${esc(p)}" aria-label="Remove a vote from ${esc(p)}" ${v === 0 ? "disabled" : ""}>−</button>
+        <b aria-live="polite">${v}</b>
+        <button type="button" data-plus="${esc(p)}" aria-label="Add a vote for ${esc(p)}" ${total >= n ? "disabled" : ""}>+</button>
+      </div>
+    </div>`;
   }).join("");
-  $("reveal").disabled = max === 0;
+  $("tally-num").textContent = `${total} / ${n}`;
+  $("tally").classList.toggle("full", total === n);
+  $("reveal").disabled = total !== n;
+  $("reveal").textContent = total === n ? "Reveal the imposter" : `${n - total} vote${n - total === 1 ? "" : "s"} left`;
 }
 $("votes").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-vote]");
-  if (!b) return;
-  const name = b.dataset.vote;
-  round.votes[name]++;
+  const plus = e.target.closest("[data-plus]");
+  const minus = e.target.closest("[data-minus]");
+  if (plus && totalVotes() < settings.players.length) round.votes[plus.dataset.plus]++;
+  else if (minus && round.votes[minus.dataset.minus] > 0) round.votes[minus.dataset.minus]--;
+  else return;
   $("vote-msg").textContent = "";
   buzz(10);
   renderVotes();
@@ -488,6 +534,7 @@ $("clear-votes").onclick = () => {
 };
 
 $("reveal").onclick = () => {
+  if (totalVotes() !== settings.players.length) return;
   const max = Math.max(...Object.values(round.votes));
   const top = settings.players.filter((p) => round.votes[p] === max);
   if (top.length > 1) {
@@ -565,6 +612,34 @@ function finish(outcome) {
 
 $("next-round").onclick = startRound;
 $("to-setup").onclick = () => { renderSetup(); show("s-setup"); };
+
+/* ================= IN-GAME MENU ================= */
+let pausedBeforeMenu = false;
+function openMenu() {
+  hide();
+  pausedBeforeMenu = paused;
+  paused = true;                       // timer stops while the menu is open
+  $("menu").hidden = false;
+  $("m-continue").focus();
+}
+function closeMenu() {
+  $("menu").hidden = true;
+  paused = pausedBeforeMenu;
+}
+document.querySelectorAll("[data-menu]").forEach((b) => (b.onclick = openMenu));
+$("m-continue").onclick = closeMenu;
+$("menu").addEventListener("click", (e) => { if (e.target.id === "menu") closeMenu(); });
+$("m-restart").onclick = () => {      // same players, new word, new imposter
+  $("menu").hidden = true;
+  clearInterval(tick);
+  startRound();
+};
+$("m-setup").onclick = () => {        // back to the Imposter setup page
+  $("menu").hidden = true;
+  clearInterval(tick);
+  renderSetup();
+  show("s-setup");
+};
 
 renderSetup();
 </script>
