@@ -5,7 +5,7 @@ A hub page that holds all our party games.
 | Game | Where it lives |
 |---|---|
 | Truth or Dare | its own repo → https://faith-faith-ojo.github.io/Truth-or-Dare/ |
-| Imposter | coming soon → will go in the `imposter/` folder here |
+| Imposter | the `imposter/` folder here (words + hints in `imposter/words.js`) |
 
 ## Add a new game
 1. Open `index.html`

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#120b1f" />
+  <title>Game Night</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/favicon-64.png" type="image/png" sizes="64x64" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Game Night" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <style>
+    /* ---------- Fonts (same as Truth or Dare, work offline) ---------- */
+    @font-face { font-family: "Bagel Fat One"; src: url(fonts/bagel-fat-one.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 800; src: url(fonts/nunito-800.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 900; src: url(fonts/nunito-900.woff2) format("woff2"); font-display: swap; }
+
+    /* ---------- Colors (same as the "midnight" theme) ---------- */
+    :root {
+      --bg1: #120b1f;
+      --bg2: #3a1238;
+      --text: #f4eefc;
+      --muted: #b9adc9;
+      --surface: rgba(255, 255, 255, .07);
+      --edge: rgba(255, 255, 255, .14);
+      --yellow: #e6b85c;
+      --dare: #e23c6f;
+      --truth: #6f95ff;
+      --mint: #34c79a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: #120b1f; }
+    html, body { min-height: 100%; }
+
+    body {
+      font-family: "Nunito", system-ui, sans-serif;
+      font-weight: 800;
+      color: var(--text);
+      background: linear-gradient(120deg, var(--bg1), var(--bg2), var(--bg1), var(--bg2));
+      background-size: 300% 300%;
+      background-attachment: fixed;
+      animation: slide 10s ease-in-out infinite alternate;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @keyframes slide { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+
+    /* twinkling stars in the background */
+    .stars { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+    .stars i {
+      position: absolute; left: var(--x); top: var(--y);
+      width: var(--s); height: var(--s); border-radius: 50%; background: #fff;
+      opacity: .15; animation: twinkle var(--d) ease-in-out infinite; animation-delay: var(--delay);
+    }
+    @keyframes twinkle { 50% { opacity: .7; transform: scale(1.4); } }
+
+    main {
+      position: relative; z-index: 1;
+      max-width: 460px; margin: 0 auto;
+      padding: calc(env(safe-area-inset-top) + 40px) 22px calc(env(safe-area-inset-bottom) + 32px);
+      display: flex; flex-direction: column; gap: 28px;
+    }
+
+    /* ---------- Title ---------- */
+    header { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .moon { font-size: 44px; animation: bob 4s ease-in-out infinite; }
+    @keyframes bob { 50% { transform: translateY(-6px) rotate(-8deg); } }
+    h1 {
+      font-family: "Bagel Fat One", "Arial Black", sans-serif; font-weight: 400;
+      font-size: clamp(48px, 15vw, 64px); line-height: .95;
+    }
+    h1 span { display: inline-block; animation: jelly 2.8s ease-in-out infinite; animation-delay: calc(var(--i) * .12s); }
+    h1 .w1 { color: #fff; }
+    h1 .w2 { color: var(--yellow); }
+    @keyframes jelly {
+      0%, 70%, 100% { transform: none; }
+      78% { transform: scale(1.12, .88); }
+      86% { transform: scale(.94, 1.06); }
+    }
+    header p { color: var(--muted); font-size: 16px; margin-top: 12px; }
+
+    /* ---------- Game cards ---------- */
+    .games { display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      position: relative; display: flex; align-items: center; gap: 16px;
+      padding: 18px; border-radius: 24px;
+      background: var(--surface); border: 1.5px solid var(--edge);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      color: var(--text); text-decoration: none;
+      transition: transform .15s ease, background .15s ease;
+      animation: cardIn .5s cubic-bezier(.3, 1.5, .5, 1) both;
+      animation-delay: calc(var(--i) * .08s + .1s);
+    }
+    @keyframes cardIn { from { opacity: 0; transform: translateY(18px) scale(.96); } }
+    a.card:hover { background: rgba(255, 255, 255, .11); }
+    a.card:active { transform: scale(.97); }
+    a.card:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+
+    .art {
+      flex: none; width: 68px; height: 68px; border-radius: 20px;
+      display: grid; place-items: center; font-size: 34px;
+      background: linear-gradient(135deg, var(--c1), var(--c2));
+    }
+    .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .info h2 { font-size: 20px; font-weight: 900; }
+    .info p { font-size: 14px; color: var(--muted); line-height: 1.35; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .tags span { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, .08); color: var(--muted); }
+    .go { flex: none; font-size: 30px; color: var(--yellow); }
+
+    .card.soon { opacity: .6; }
+    .badge {
+      position: absolute; top: 12px; right: 12px;
+      font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
+      padding: 4px 9px; border-radius: 999px; background: var(--yellow); color: #16101f;
+    }
+
+    footer { text-align: center; color: var(--muted); font-size: 13px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stars" aria-hidden="true">
+    <i style="--x:8%;  --y:12%; --s:3px; --d:3s;   --delay:-1s"></i>
+    <i style="--x:85%; --y:8%;  --s:2px; --d:4s;   --delay:-2s"></i>
+    <i style="--x:70%; --y:30%; --s:3px; --d:3.5s; --delay:-.5s"></i>
+    <i style="--x:15%; --y:55%; --s:2px; --d:5s;   --delay:-3s"></i>
+    <i style="--x:92%; --y:62%; --s:3px; --d:4.5s; --delay:-1.5s"></i>
+    <i style="--x:40%; --y:85%; --s:2px; --d:3s;   --delay:-2.5s"></i>
+    <i style="--x:60%; --y:95%; --s:3px; --d:4s;   --delay:-.2s"></i>
+  </div>
+
+  <main>
+    <header>
+      <div class="moon" aria-hidden="true">🌙</div>
+      <h1 aria-label="Game Night">
+        <span class="w1" style="--i:0">Game</span><br />
+        <span class="w2" style="--i:1">Night</span>
+      </h1>
+      <p>Pick a game. One phone, all your friends.</p>
+    </header>
+
+    <!--
+      GAMES LIST
+      To add a new game: copy one <a class="card"> block, change the link,
+      emoji, colors (--c1 / --c2), name, text and tags.
+    -->
+    <section class="games" aria-label="Games">
+
+      <!-- Truth or Dare: lives in its own repo, so we link to its address -->
+      <a class="card" style="--i:0" href="https://faith-faith-ojo.github.io/Truth-or-Dare/">
+        <div class="art" style="--c1:#6f95ff; --c2:#e23c6f" aria-hidden="true">🎲</div>
+        <div class="info">
+          <h2>Truth or Dare</h2>
+          <p>Answer honestly or do the dare. Chicken out and get punished.</p>
+          <div class="tags"><span>2+ players</span><span>EN / DE</span><span>18+ mode</span></div>
+        </div>
+        <span class="go" aria-hidden="true">›</span>
+      </a>
+
+      <!-- Imposter: lives in the imposter/ folder of this repo -->
+      <a class="card" style="--i:1" href="imposter/">
+        <div class="art" style="--c1:#e23c6f; --c2:#3a1238" aria-hidden="true">🕵️</div>
+        <div class="info">
+          <h2>Imposter</h2>
+          <p>Everyone knows the secret word, except one. Find the imposter.</p>
+          <div class="tags"><span>3+ players</span><span>Pass the phone</span><span>Hints</span></div>
+        </div>
+        <span class="go" aria-hidden="true">›</span>
+      </a>
+
+    </section>
+
+    <footer>More games coming 🎉</footer>
+  </main>
+
+  <script>
+    // offline mode + "Add to Home Screen" support
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
