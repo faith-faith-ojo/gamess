@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#120b1f" />
+  <title>Imposter · Game Night</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="favicon-64.png" type="image/png" sizes="64x64" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <style>
+    @font-face { font-family: "Bagel Fat One"; src: url(bagel-fat-one.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 800; src: url(nunito-800.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 900; src: url(nunito-900.woff2) format("woff2"); font-display: swap; }
+
+    :root {
+      --bg1: #120b1f; --bg2: #3a1238;
+      --text: #f4eefc; --muted: #b9adc9;
+      --surface: rgba(255, 255, 255, .07); --surface2: rgba(255, 255, 255, .12);
+      --edge: rgba(255, 255, 255, .14);
+      --yellow: #e6b85c;      /* civilians */
+      --red: #ff4f7b;         /* imposter */
+      --ink: #16101f;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: #120b1f; }
+    html, body { min-height: 100%; }
+    body {
+      font-family: "Nunito", system-ui, sans-serif; font-weight: 800; color: var(--text);
+      background: linear-gradient(160deg, var(--bg1), var(--bg2)); background-attachment: fixed;
+      -webkit-tap-highlight-color: transparent;
+    }
+    main {
+      max-width: 460px; min-height: 100vh; min-height: 100dvh; margin: 0 auto;
+      padding: calc(env(safe-area-inset-top) + 18px) 22px calc(env(safe-area-inset-bottom) + 24px);
+      display: flex; flex-direction: column;
+    }
+    .screen { display: none; flex: 1; flex-direction: column; gap: 18px; }
+    .screen.active { display: flex; animation: inn .35s ease both; }
+    @keyframes inn { from { opacity: 0; transform: translateY(14px); } }
+
+    h1, .big { font-family: "Bagel Fat One", "Arial Black", sans-serif; font-weight: 400; line-height: 1; }
+    .title { font-size: 46px; color: var(--red); }
+    .label { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+    .muted { color: var(--muted); }
+    .grow { flex: 1; }
+    .center { text-align: center; align-items: center; justify-content: center; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+    .back { color: var(--muted); text-decoration: none; font-size: 15px; padding: 10px 0; }
+
+    .panel { background: var(--surface); border: 1.5px solid var(--edge); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .row small { display: block; font-size: 13px; color: var(--muted); font-weight: 800; }
+
+    button, .btn { font: inherit; color: inherit; border: none; cursor: pointer; }
+    .btn {
+      display: flex; align-items: center; justify-content: center; min-height: 58px; padding: 0 18px;
+      border-radius: 18px; font-size: 19px; font-weight: 900; text-decoration: none; transition: transform .1s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .35; pointer-events: none; }
+    .btn.yellow { background: var(--yellow); color: var(--ink); }
+    .btn.red { background: var(--red); color: var(--ink); }
+    .btn.ghost { background: var(--surface2); }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* players */
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 14px; border-radius: 999px; background: var(--surface2); font-size: 15px; }
+    .chip button { width: 30px; height: 30px; border-radius: 50%; background: transparent; color: var(--muted); font-size: 18px; }
+    .add { display: flex; gap: 8px; }
+    .add input {
+      flex: 1; min-width: 0; height: 48px; border-radius: 14px; border: 1.5px solid var(--edge);
+      background: rgba(0, 0, 0, .2); color: var(--text); font: inherit; font-size: 16px; padding: 0 14px;
+    }
+    .add input:focus { outline: none; border-color: var(--yellow); }
+    .add button { width: 48px; height: 48px; border-radius: 14px; background: var(--yellow); color: var(--ink); font-size: 24px; }
+
+    .stepper { display: flex; align-items: center; gap: 12px; }
+    .stepper button { width: 44px; height: 44px; border-radius: 12px; background: var(--surface2); font-size: 22px; }
+    .stepper b { min-width: 46px; text-align: center; font-size: 20px; font-weight: 900; }
+
+    .cats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .cats button { min-height: 48px; border-radius: 12px; background: var(--surface2); border: 2px solid transparent; font-size: 14px; }
+    .cats button.on { border-color: var(--yellow); color: var(--yellow); background: rgba(230, 184, 92, .12); }
+
+    .switch { position: relative; width: 52px; height: 32px; flex: none; }
+    .switch input { position: absolute; opacity: 0; inset: 0; cursor: pointer; margin: 0; }
+    .switch i { position: absolute; inset: 0; border-radius: 999px; background: var(--surface2); transition: .2s; pointer-events: none; }
+    .switch i::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--text); transition: .2s; }
+    .switch input:checked + i { background: var(--yellow); }
+    .switch input:checked + i::after { left: 24px; background: var(--ink); }
+    .switch input:focus-visible + i { outline: 3px solid var(--yellow); outline-offset: 2px; }
+
+    .error { color: var(--red); font-size: 14px; min-height: 18px; text-align: center; }
+
+    /* pass + reveal */
+    .dots { display: flex; gap: 5px; }
+    .dots span { width: 22px; height: 6px; border-radius: 3px; background: var(--surface2); }
+    .dots span.done { background: var(--yellow); }
+    .holder {
+      min-height: 300px; border-radius: 28px; border: 2px dashed var(--edge); background: var(--surface);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 26px 20px; text-align: center;
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; cursor: pointer;
+    }
+    .holder .hidden-view svg { display: block; margin: 0 auto 8px; }
+    .holder .role { display: none; flex-direction: column; align-items: center; gap: 10px; }
+    .holder.show { border-style: solid; }
+    .holder.show .hidden-view { display: none; }
+    .holder.show .role { display: flex; }
+    .holder.show.civ { border-color: var(--yellow); background: rgba(230, 184, 92, .08); }
+    .holder.show.imp { border-color: var(--red); background: rgba(255, 79, 123, .1); }
+    .pill { padding: 5px 12px; border-radius: 999px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+    .civ .pill { background: rgba(230, 184, 92, .18); color: var(--yellow); }
+    .imp .pill { background: rgba(255, 79, 123, .18); color: var(--red); }
+    .word { font-size: clamp(38px, 12vw, 54px); word-break: break-word; }
+    .civ .word { color: var(--yellow); }
+    .imp .word { color: var(--red); }
+    .hint { margin-top: 4px; padding: 10px 16px; border-radius: 14px; background: rgba(0, 0, 0, .25); font-size: 16px; }
+    .hint b { color: var(--red); }
+
+    /* discuss + vote */
+    .timer { font-size: 72px; }
+    .timer.low { color: var(--red); }
+    .votes { display: flex; flex-direction: column; gap: 8px; }
+    .votes button {
+      display: flex; justify-content: space-between; align-items: center; min-height: 54px; padding: 0 16px;
+      border-radius: 16px; background: var(--surface); border: 2px solid transparent; font-size: 17px; text-align: left;
+    }
+    .votes button.lead { border-color: var(--red); background: rgba(255, 79, 123, .1); }
+    .votes button span { font-size: 13px; color: var(--muted); }
+
+    /* result */
+    .score { display: flex; flex-direction: column; gap: 8px; }
+    .score div { display: flex; justify-content: space-between; font-size: 16px; }
+    .score .plus { color: var(--yellow); font-size: 13px; margin-left: 6px; }
+
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+<main>
+
+  <!-- ============ 1. SETUP ============ -->
+  <section class="screen active" id="s-setup">
+    <div class="topbar">
+      <a class="back" href="index.html">‹ Game Night</a>
+    </div>
+    <div>
+      <p class="label">New round</p>
+      <h1 class="title">IMPOSTER</h1>
+    </div>
+
+    <div class="panel">
+      <p class="label" id="player-count">Players</p>
+      <div class="chips" id="chips"></div>
+      <form class="add" id="add-form">
+        <input id="name-input" maxlength="14" placeholder="Add a name…" aria-label="Player name" autocomplete="off" />
+        <button type="submit" aria-label="Add player">+</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <div class="row">
+        <div>Imposters<small>Chosen at random</small></div>
+        <div class="stepper">
+          <button type="button" id="imp-minus" aria-label="Fewer imposters">−</button>
+          <b id="imp-count">1</b>
+          <button type="button" id="imp-plus" aria-label="More imposters">+</button>
+        </div>
+      </div>
+      <div class="row">
+        <div>Discussion timer<small>Talk time before voting</small></div>
+        <div class="stepper">
+          <button type="button" id="time-minus" aria-label="Less time">−</button>
+          <b id="time-val">3:00</b>
+          <button type="button" id="time-plus" aria-label="More time">+</button>
+        </div>
+      </div>
+      <div class="row">
+        <div>Hint for the imposter<small>A small clue, not the word</small></div>
+        <label class="switch"><input type="checkbox" id="hints" checked aria-label="Hint for the imposter" /><i></i></label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <p class="label">Category</p>
+      <div class="cats" id="cats"></div>
+    </div>
+
+    <p class="error" id="setup-error" role="alert"></p>
+    <button class="btn yellow" id="start">Start game</button>
+  </section>
+
+  <!-- ============ 2. PASS + REVEAL ============ -->
+  <section class="screen" id="s-pass">
+    <div class="topbar">
+      <p class="muted" id="pass-step">Player 1 of 5</p>
+      <div class="dots" id="dots"></div>
+    </div>
+    <div class="grow center" style="display:flex;flex-direction:column;gap:6px">
+      <p class="muted">Pass the phone to</p>
+      <h1 class="big" id="pass-name" style="font-size:58px">Name</h1>
+      <p class="muted" style="font-size:14px">Nobody else should look at the screen.</p>
+    </div>
+
+    <div class="holder" id="holder" role="button" tabindex="0" aria-label="Hold to see your role">
+      <div class="hidden-view">
+        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#e6b85c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        <p class="big" style="font-size:24px">Hold to reveal</p>
+        <p class="muted" style="font-size:14px;margin-top:6px">Let go to hide it again</p>
+      </div>
+      <div class="role" id="role"></div>
+    </div>
+
+    <button class="btn ghost" id="next-player" disabled>Done, pass it on</button>
+  </section>
+
+  <!-- ============ 3. DISCUSS + VOTE ============ -->
+  <section class="screen" id="s-discuss">
+    <div class="panel center" style="gap:6px">
+      <p class="label">Discussion</p>
+      <p class="big timer" id="timer" role="timer">3:00</p>
+      <p class="muted"><span style="color:var(--yellow)" id="starter">Name</span> starts · say one word each</p>
+      <button class="btn ghost" id="pause" style="min-height:44px;font-size:15px;width:100%">Pause</button>
+    </div>
+    <div class="row">
+      <p>Who is the imposter?</p>
+      <button class="muted" id="clear-votes" style="background:none;font-size:14px;padding:10px 0">Reset votes</button>
+    </div>
+    <p class="muted" style="font-size:14px;margin-top:-10px">Tap a name once for each vote.</p>
+    <div class="votes" id="votes"></div>
+    <p class="error" id="vote-msg" role="alert"></p>
+    <div class="grow"></div>
+    <button class="btn red" id="reveal" disabled>Reveal the imposter</button>
+  </section>
+
+  <!-- ============ 4. RESULT ============ -->
+  <section class="screen" id="s-result">
+    <div class="grow center" style="display:flex;flex-direction:column;gap:10px" id="result-top"></div>
+    <div id="guess-box" class="panel center" style="gap:12px"></div>
+    <div class="panel" id="score-box">
+      <p class="label">Scoreboard</p>
+      <div class="score" id="score"></div>
+    </div>
+    <div class="btn-row" id="end-buttons">
+      <button class="btn ghost" id="to-setup">Settings</button>
+      <button class="btn yellow" id="next-round">Next round</button>
+    </div>
+  </section>
+
+</main>
+
+<script src="words.js"></script>
+<script>
+/* ================================================================
+   IMPOSTER – game logic
+   ================================================================ */
+const $ = (id) => document.getElementById(id);
+const SAVE_KEY = "gn_imposter";
+const TIMES = [60, 90, 120, 180, 240, 300, 420, 600];
+
+// ---------- saved settings + scores ----------
+let settings = { players: [], imposters: 1, time: 180, hints: true, cat: "Random" };
+let scores = {};
+let usedWords = [];
+try {
+  const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}");
+  if (s.settings) settings = { ...settings, ...s.settings };
+  if (s.scores) scores = s.scores;
+  if (s.used) usedWords = s.used;
+} catch {}
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ settings, scores, used: usedWords })); } catch {}
+}
+
+// ---------- helpers ----------
+const rand = (n) => Math.floor(Math.random() * n);
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const fmt = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+const esc = (t) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const maxImposters = () => Math.max(1, Math.floor((settings.players.length - 1) / 2));
+function show(id) {
+  document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
+  window.scrollTo(0, 0);
+}
+function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch {} }
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, .25, .5].forEach((t) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; g.gain.value = .15;
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .15);
+    });
+  } catch {}
+}
+
+/* ================= SETUP ================= */
+function renderSetup() {
+  $("player-count").textContent = `Players (${settings.players.length})`;
+  $("chips").innerHTML = settings.players.map((p, i) =>
+    `<span class="chip">${esc(p)}<button type="button" data-del="${i}" aria-label="Remove ${esc(p)}">×</button></span>`
+  ).join("");
+  settings.imposters = Math.min(settings.imposters, maxImposters());
+  $("imp-count").textContent = settings.imposters;
+  $("time-val").textContent = fmt(settings.time);
+  $("hints").checked = settings.hints;
+  const names = [...Object.keys(CATEGORIES), "Random"];
+  $("cats").innerHTML = names.map((c) =>
+    `<button type="button" data-cat="${c}" class="${settings.cat === c ? "on" : ""}">${c === "Random" ? "🎲" : CATEGORIES[c].emoji} ${c}</button>`
+  ).join("");
+  save();
+}
+
+$("add-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("name-input").value.trim();
+  if (!name) return;
+  if (settings.players.some((p) => p.toLowerCase() === name.toLowerCase())) {
+    $("setup-error").textContent = "That name is already in the game.";
+    return;
+  }
+  settings.players.push(name);
+  $("name-input").value = "";
+  $("setup-error").textContent = "";
+  renderSetup();
+  $("name-input").focus();
+});
+$("chips").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-del]");
+  if (!b) return;
+  settings.players.splice(+b.dataset.del, 1);
+  renderSetup();
+});
+$("imp-minus").onclick = () => { settings.imposters = Math.max(1, settings.imposters - 1); renderSetup(); };
+$("imp-plus").onclick = () => { settings.imposters = Math.min(maxImposters(), settings.imposters + 1); renderSetup(); };
+$("time-minus").onclick = () => { const i = TIMES.indexOf(settings.time); settings.time = TIMES[Math.max(0, (i < 0 ? 3 : i) - 1)]; renderSetup(); };
+$("time-plus").onclick = () => { const i = TIMES.indexOf(settings.time); settings.time = TIMES[Math.min(TIMES.length - 1, (i < 0 ? 3 : i) + 1)]; renderSetup(); };
+$("hints").onchange = (e) => { settings.hints = e.target.checked; save(); };
+$("cats").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-cat]");
+  if (!b) return;
+  settings.cat = b.dataset.cat;
+  renderSetup();
+});
+
+/* ================= ROUND ================= */
+let round = null;
+
+function pickWord() {
+  const catName = settings.cat === "Random" ? shuffle(Object.keys(CATEGORIES))[0] : settings.cat;
+  const list = CATEGORIES[catName].words;
+  let fresh = list.filter((x) => !usedWords.includes(catName + ":" + x.w));
+  if (!fresh.length) { // every word was used: start this category over
+    usedWords = usedWords.filter((u) => !u.startsWith(catName + ":"));
+    fresh = list;
+  }
+  const pick = fresh[rand(fresh.length)];
+  usedWords.push(catName + ":" + pick.w);
+  return { cat: catName, word: pick.w, hint: pick.h };
+}
+
+function startRound() {
+  if (settings.players.length < 3) {
+    $("setup-error").textContent = "You need at least 3 players.";
+    show("s-setup");
+    return;
+  }
+  $("setup-error").textContent = "";
+  const w = pickWord();
+  const imposters = shuffle(settings.players).slice(0, settings.imposters);
+  round = {
+    ...w,
+    imposters,
+    turn: 0,
+    starter: settings.players[rand(settings.players.length)],
+    votes: Object.fromEntries(settings.players.map((p) => [p, 0])),
+    left: settings.time,
+  };
+  settings.players.forEach((p) => { if (!(p in scores)) scores[p] = 0; });
+  save();
+  showPass();
+}
+$("start").onclick = startRound;
+
+/* ================= PASS + REVEAL ================= */
+function showPass() {
+  const n = settings.players.length;
+  const name = settings.players[round.turn];
+  const isImp = round.imposters.includes(name);
+  $("pass-step").textContent = `Player ${round.turn + 1} of ${n}`;
+  $("dots").innerHTML = settings.players.map((_, i) => `<span class="${i <= round.turn ? "done" : ""}"></span>`).join("");
+  $("pass-name").textContent = name;
+  $("next-player").disabled = true;
+  $("next-player").textContent = round.turn === n - 1 ? "Done, start talking" : "Done, pass it on";
+
+  const holder = $("holder");
+  holder.classList.remove("show", "civ", "imp");
+  holder.classList.add(isImp ? "imp" : "civ");
+  const others = round.imposters.length > 1 && isImp
+    ? `<p class="muted" style="font-size:14px">Other imposter${round.imposters.length > 2 ? "s" : ""}: ${round.imposters.filter((x) => x !== name).map(esc).join(", ")}</p>` : "";
+  $("role").innerHTML = isImp
+    ? `<span class="pill">Secret role</span>
+       <p class="muted">You are the</p>
+       <p class="big word">IMPOSTER</p>
+       <p class="muted" style="font-size:14px">Category: ${round.cat}</p>
+       ${settings.hints ? `<p class="hint">Hint: <b>${esc(round.hint)}</b></p>` : ""}
+       ${others}
+       <p style="font-size:14px;max-width:260px;line-height:1.4">You don't know the word. Blend in and try to figure it out.</p>`
+    : `<span class="pill">You are a civilian</span>
+       <p class="muted">The secret word is</p>
+       <p class="big word">${esc(round.word)}</p>
+       <p class="muted" style="font-size:14px">Category: ${round.cat}</p>
+       <p style="font-size:14px;max-width:260px;line-height:1.4">Describe it without saying it. Don't make it too easy for the imposter.</p>`;
+  show("s-pass");
+}
+
+// hold to reveal, let go to hide
+const holder = $("holder");
+function reveal(e) { if (e) e.preventDefault(); holder.classList.add("show"); $("next-player").disabled = false; buzz(20); }
+function hide() { holder.classList.remove("show"); }
+holder.addEventListener("pointerdown", reveal);
+["pointerup", "pointerleave", "pointercancel"].forEach((ev) => holder.addEventListener(ev, hide));
+holder.addEventListener("contextmenu", (e) => e.preventDefault());
+holder.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") reveal(e); });
+holder.addEventListener("keyup", hide);
+
+$("next-player").onclick = () => {
+  hide();
+  round.turn++;
+  if (round.turn < settings.players.length) showPass();
+  else startDiscussion();
+};
+
+/* ================= DISCUSS + VOTE ================= */
+let tick = null, paused = false;
+
+function startDiscussion() {
+  $("starter").textContent = round.starter;
+  $("vote-msg").textContent = "";
+  paused = false;
+  $("pause").textContent = "Pause";
+  renderTimer();
+  renderVotes();
+  clearInterval(tick);
+  tick = setInterval(() => {
+    if (paused || round.left <= 0) return;
+    round.left--;
+    renderTimer();
+    if (round.left === 0) { beep(); buzz([200, 100, 200]); $("vote-msg").textContent = "Time's up! Vote now."; }
+  }, 1000);
+  show("s-discuss");
+}
+function renderTimer() {
+  $("timer").textContent = fmt(round.left);
+  $("timer").classList.toggle("low", round.left <= 10);
+}
+$("pause").onclick = () => {
+  paused = !paused;
+  $("pause").textContent = paused ? "Resume" : "Pause";
+};
+
+function renderVotes() {
+  const max = Math.max(...Object.values(round.votes));
+  $("votes").innerHTML = settings.players.map((p) => {
+    const v = round.votes[p];
+    return `<button type="button" data-vote="${esc(p)}" class="${max > 0 && v === max ? "lead" : ""}">${esc(p)}<span>${v} vote${v === 1 ? "" : "s"}</span></button>`;
+  }).join("");
+  $("reveal").disabled = max === 0;
+}
+$("votes").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-vote]");
+  if (!b) return;
+  const name = b.dataset.vote;
+  round.votes[name]++;
+  $("vote-msg").textContent = "";
+  buzz(10);
+  renderVotes();
+});
+$("clear-votes").onclick = () => {
+  Object.keys(round.votes).forEach((k) => (round.votes[k] = 0));
+  $("vote-msg").textContent = "";
+  renderVotes();
+};
+
+$("reveal").onclick = () => {
+  const max = Math.max(...Object.values(round.votes));
+  const top = settings.players.filter((p) => round.votes[p] === max);
+  if (top.length > 1) {
+    $("vote-msg").textContent = `It's a tie between ${top.join(" and ")}. Talk it out and vote again.`;
+    Object.keys(round.votes).forEach((k) => (round.votes[k] = 0));
+    renderVotes();
+    return;
+  }
+  clearInterval(tick);
+  showResult(top[0]);
+};
+
+/* ================= RESULT ================= */
+// Points:
+//   imposter not caught                → each imposter +2
+//   imposter caught, guesses the word  → each imposter +1
+//   imposter caught, wrong guess       → each civilian +1
+function showResult(accused) {
+  const caught = round.imposters.includes(accused);
+  const impNames = round.imposters.map(esc).join(" & ");
+  const plural = round.imposters.length > 1;
+
+  $("result-top").innerHTML = `
+    <span class="pill" style="background:${caught ? "rgba(230,184,92,.18);color:var(--yellow)" : "rgba(255,79,123,.18);color:var(--red)"}">
+      ${caught ? "Caught!" : "Wrong person!"}</span>
+    <p class="muted">You voted out <b style="color:var(--text)">${esc(accused)}</b>.</p>
+    <p class="muted">The imposter${plural ? "s were" : " was"}</p>
+    <h1 class="big" style="font-size:52px;color:var(--red)">${impNames}</h1>
+    <p>The word was <b style="color:var(--yellow)">${esc(round.word)}</b></p>`;
+
+  if (caught) {
+    $("guess-box").style.display = "";
+    $("guess-box").innerHTML = `
+      <p>Last chance! ${esc(accused)}, say what you think the word was.</p>
+      <div class="btn-row" style="width:100%">
+        <button class="btn ghost" id="g-wrong">Wrong</button>
+        <button class="btn red" id="g-right">Guessed it</button>
+      </div>`;
+    $("score-box").style.display = "none";
+    $("end-buttons").style.display = "none";
+    $("g-wrong").onclick = () => finish("civilians");
+    $("g-right").onclick = () => finish("imposterGuess");
+  } else {
+    finish("imposterWin");
+  }
+  show("s-result");
+}
+
+function finish(outcome) {
+  const civilians = settings.players.filter((p) => !round.imposters.includes(p));
+  const gained = {};
+  if (outcome === "imposterWin") round.imposters.forEach((p) => (gained[p] = 2));
+  if (outcome === "imposterGuess") round.imposters.forEach((p) => (gained[p] = 1));
+  if (outcome === "civilians") civilians.forEach((p) => (gained[p] = 1));
+  Object.entries(gained).forEach(([p, n]) => (scores[p] = (scores[p] || 0) + n));
+  save();
+
+  const msg = {
+    imposterWin: "The imposter wins! 😈",
+    imposterGuess: "The imposter stole the win by guessing the word!",
+    civilians: "Civilians win! 🎉",
+  }[outcome];
+  if (msg) $("guess-box").innerHTML = `<p class="big" style="font-size:24px">${msg}</p>`;
+  $("guess-box").style.display = $("guess-box").innerHTML ? "" : "none";
+
+  $("score").innerHTML = settings.players
+    .slice().sort((a, b) => (scores[b] || 0) - (scores[a] || 0))
+    .map((p) => `<div><span>${esc(p)}</span><span>${scores[p] || 0}${gained[p] ? `<span class="plus">+${gained[p]}</span>` : ""}</span></div>`)
+    .join("") +
+    `<button class="muted" id="reset-scores" style="background:none;font-size:13px;padding:8px 0;align-self:flex-start">Reset scores</button>`;
+  $("reset-scores").onclick = () => { scores = {}; save(); finish("none"); };
+  $("score-box").style.display = "";
+  $("end-buttons").style.display = "";
+}
+
+$("next-round").onclick = startRound;
+$("to-setup").onclick = () => { renderSetup(); show("s-setup"); };
+
+renderSetup();
+</script>
+</body>
+</html>
