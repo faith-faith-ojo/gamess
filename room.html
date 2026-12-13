@@ -89,6 +89,41 @@
 
     .sticky-foot { position: sticky; bottom: 0; margin: 0 -22px calc(-1 * (env(safe-area-inset-bottom) + 22px)); padding: 14px 22px calc(env(safe-area-inset-bottom) + 18px); display: flex; flex-direction: column; gap: 10px; background: linear-gradient(to bottom, rgba(26,12,36,0), #2a1031 22%); }
 
+    /* game settings (lobby) */
+    .opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .opts button { min-height: 48px; border-radius: 12px; background: var(--surface2); border: 2px solid transparent; font-size: 14px; }
+    .opts button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+    .opts button.spicy { color: #ff8aa6; }
+    .stepper { display: flex; align-items: center; gap: 12px; }
+    .stepper button { width: 44px; height: 44px; border-radius: 12px; background: var(--surface2); font-size: 22px; }
+    .stepper b { min-width: 28px; text-align: center; font-size: 20px; }
+
+    /* Most Likely To online */
+    .menu-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--surface2); font-size: 15px; }
+    .bar-prog { height: 6px; border-radius: 3px; background: var(--surface2); overflow: hidden; }
+    .bar-prog i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+    .qcard { padding: 22px 20px; border-radius: 26px; background: var(--surface); border: 2px solid var(--accent); text-align: center; display: flex; flex-direction: column; gap: 10px; }
+    .pill { align-self: center; padding: 5px 12px; border-radius: 999px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+    .vote-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .vote { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 18px; border: 2px solid transparent; background: var(--surface); font-size: 14px; }
+    .vote span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
+    .vote[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+    .voted-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+    .voted-row span { position: relative; }
+    .voted-row span.v::after { content: "✓"; position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--mint); color: #0b241b; font-size: 10px; }
+    .voted-row span.w svg { opacity: .35; }
+    .bars { display: flex; flex-direction: column; gap: 10px; }
+    .barrow { display: grid; grid-template-columns: 34px minmax(0, 90px) 1fr 22px; align-items: center; gap: 10px; font-size: 15px; }
+    .barrow span.n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .barrow .track { height: 12px; border-radius: 6px; background: rgba(255,255,255,.1); overflow: hidden; }
+    .barrow .fill { height: 100%; border-radius: 6px; background: var(--muted); }
+    .barrow.top .fill { background: var(--yellow); }
+    .champ { padding: 20px; border-radius: 24px; background: rgba(230,184,92,.12); border: 2px solid var(--yellow); display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+    .rank { display: flex; flex-direction: column; gap: 8px; }
+    .rank div { display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; border-radius: 16px; background: var(--surface); }
+    .rank b.pl { width: 22px; color: var(--muted); text-align: center; }
+    .rank .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
     /* modal */
     .modal { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(5,3,10,.75); }
     .modal[hidden] { display: none; }
@@ -159,6 +194,14 @@
       <p class="label" style="margin-bottom:8px">Pick a game</p>
       <div class="games" id="games"></div>
     </div>
+    <div class="panel" id="mlt-settings" hidden>
+      <p class="label">Question pack</p>
+      <div class="opts" id="mlt-packs"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span>Questions</span>
+        <div class="stepper"><button type="button" id="mlt-minus" aria-label="Fewer questions">−</button><b id="mlt-count">10</b><button type="button" id="mlt-plus" aria-label="More questions">+</button></div>
+      </div>
+    </div>
     <div class="panel" id="guest-wait" style="align-items:center;text-align:center">
       <p class="muted" id="guest-text">Waiting for the host to pick a game…</p>
     </div>
@@ -215,6 +258,65 @@
     <button class="btn ghost" id="back-lobby" hidden>Back to lobby</button>
   </section>
 
+  <!-- Most Likely To online -->
+  <section class="screen" id="s-mlt">
+    <div class="top">
+      <button class="menu-btn" data-gmenu aria-label="Open game menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+      <p class="muted" id="mlt-n" style="font-size:14px"></p>
+    </div>
+    <div class="bar-prog"><i id="mlt-prog"></i></div>
+
+    <div id="mlt-vote" style="display:flex;flex-direction:column;gap:14px;flex:1">
+      <div class="qcard"><span class="pill" id="mlt-pack">Pack</span><p class="muted" style="font-size:16px">Who is most likely to…</p><h1 class="big" id="mlt-q" style="font-size:clamp(24px,7.5vw,32px);line-height:1.12"></h1></div>
+      <p style="font-size:16px">Tap your pick <span class="muted" style="font-size:13px">· your vote is secret</span></p>
+      <div class="vote-grid" id="mlt-grid"></div>
+      <div class="grow"></div>
+      <button class="btn accent" id="mlt-lock" disabled>Pick someone</button>
+    </div>
+
+    <div id="mlt-wait" style="display:flex;flex-direction:column;gap:16px;flex:1" hidden>
+      <div class="qcard"><p class="muted" style="font-size:14px">Who is most likely to…</p><p id="mlt-q2" style="font-size:19px;font-weight:900"></p></div>
+      <div class="grow" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center">
+        <span id="mlt-mypick"></span>
+        <p class="big" style="font-size:28px;color:var(--mint)">Vote locked ✓</p>
+        <p class="muted" id="mlt-waiting">Waiting for the others…</p>
+        <div class="voted-row" id="mlt-voted"></div>
+      </div>
+      <button class="btn ghost" id="mlt-force" hidden>Show the result now</button>
+    </div>
+
+    <div id="mlt-result" style="display:flex;flex-direction:column;gap:14px;flex:1" hidden>
+      <div class="grow" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center">
+        <div id="mlt-win-av" style="display:flex;gap:8px;justify-content:center"></div>
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#e6b85c" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-top:-6px"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8z"/></svg>
+        <p class="muted" id="mlt-intro">The group has spoken</p>
+        <h1 class="big" id="mlt-win" style="font-size:clamp(36px,12vw,56px);color:var(--yellow)"></h1>
+        <p id="mlt-text" style="font-size:16px;line-height:1.4;max-width:300px"></p>
+        <span class="pill" id="mlt-votes" style="background:rgba(230,184,92,.18);color:var(--yellow)"></span>
+      </div>
+      <div class="panel"><p class="label">All votes</p><div class="bars" id="mlt-bars"></div></div>
+      <button class="btn yellow" id="mlt-next" hidden>Next question</button>
+      <p class="muted" id="mlt-next-wait" style="text-align:center;font-size:14px" hidden>Waiting for the host…</p>
+    </div>
+
+    <div id="mlt-final" style="display:flex;flex-direction:column;gap:14px;flex:1" hidden>
+      <h1 class="big" style="font-size:40px;color:var(--yellow);text-align:center">The verdict</h1>
+      <div class="champ">
+        <div id="mlt-champ-av" style="display:flex;gap:8px;justify-content:center"></div>
+        <p class="big" id="mlt-champ" style="font-size:clamp(30px,10vw,40px)"></p>
+        <p id="mlt-champ-times" style="font-size:15px;color:var(--yellow)"></p>
+        <p class="muted" id="mlt-champ-list" style="font-size:14px;line-height:1.4"></p>
+      </div>
+      <div class="rank" id="mlt-rank"></div>
+      <div class="grow"></div>
+      <div id="mlt-final-host" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <button class="btn ghost" id="mlt-lobby">Lobby</button>
+        <button class="btn yellow" id="mlt-again">Play again</button>
+      </div>
+      <p class="muted" id="mlt-final-wait" style="text-align:center;font-size:14px">Waiting for the host…</p>
+    </div>
+  </section>
+
   <!-- playing (placeholder until the online games arrive) -->
   <section class="screen" id="s-play">
     <div class="top"><span class="tag">Room <b id="play-code" style="letter-spacing:2px"></b></span></div>
@@ -236,11 +338,22 @@
     <button class="btn ghost" id="kick-no">Cancel</button>
   </div>
 </div>
+<div class="modal" id="gmenu" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="gmenu-title">
+    <p class="big" id="gmenu-title" style="font-size:28px;text-align:center;margin-bottom:6px">Game menu</p>
+    <button class="btn yellow" id="gm-continue">Continue game</button>
+    <button class="btn ghost" id="gm-rules">Rules &amp; how to play</button>
+    <button class="btn ghost" id="gm-skip" hidden>Skip this question</button>
+    <button class="btn ghost" id="gm-lobby" hidden>Everyone back to the lobby</button>
+    <button class="btn ghost" id="gm-leave">Leave the room</button>
+  </div>
+</div>
 <div class="toast" id="toast" hidden role="status"></div>
 
 <script src="avatar.js"></script>
 <script src="qrcode.js"></script>
 <script src="rules.js"></script>
+<script src="mlt-questions.js"></script>
 <script type="module">
 import { Net } from "./net.js";
 const $ = (id) => document.getElementById(id);
@@ -279,6 +392,7 @@ function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false
 function fail(title, text) {
   $("load-title").textContent = title; $("load-text").textContent = text; $("retry").hidden = false; show("s-load");
 }
+const names = (a) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " & " + a[a.length - 1];
 const isHost = () => room && room.host === me;
 const online = (p) => Date.now() - (p.seen || 0) < ONLINE_MS;
 const sorted = () => players.slice().sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
@@ -414,13 +528,17 @@ function renderLobby(g) {
   if (isHost()) {
     $("games").innerHTML = ONLINE_GAMES.map((x) =>
       `<button type="button" class="game" style="--c:${x.color}" data-game="${x.id}" aria-pressed="${room.game === x.id}"><span>${x.name}<small>${x.note} · ${x.min}+ players</small></span><i></i></button>`).join("");
+    renderSettings();
     const enough = g && list.length >= g.min;
     $("start").disabled = !enough;
     $("start").textContent = !g ? "Pick a game first" : enough ? `Start ${g.name}` : `${g.name} needs ${g.min}+ players`;
   } else {
+    $("mlt-settings").hidden = true;
     const host = list.find((p) => p.uid === room.host);
+    const st = room.settings || {};
+    const extra = room.game === "most-likely-to" ? ` <span class="muted">(${esc(st.pack || "Funny")}, ${st.count || 10} questions)</span>` : "";
     $("guest-text").innerHTML = g
-      ? `<b style="color:${g.color}">${esc(host ? host.name : "The host")}</b> picked <b style="color:${g.color}">${g.name}</b>. Waiting for them to start…`
+      ? `<b style="color:${g.color}">${esc(host ? host.name : "The host")}</b> picked <b style="color:${g.color}">${g.name}</b>${extra}. Waiting for them to start…`
       : `Waiting for ${esc(host ? host.name : "the host")} to pick a game…`;
   }
   show("s-lobby");
@@ -508,19 +626,222 @@ $("ready").onclick = () => {
   render();
 };
 $("reread").onclick = () => { rereading = true; render(); };
-$("start-game").onclick = () => isHost() && Net.updateRoom(code, { phase: "playing" }).catch(() => toast("Couldn't start"));
-$("start-anyway").onclick = () => isHost() && Net.updateRoom(code, { phase: "playing" }).catch(() => toast("Couldn't start"));
+function startPlaying() {
+  if (!isHost()) return;
+  const patch = { phase: "playing" };
+  if (room.game === "most-likely-to") patch.g = mltNewGame();
+  Net.updateRoom(code, patch).catch(() => toast("Couldn't start"));
+}
+$("start-game").onclick = startPlaying;
+$("start-anyway").onclick = startPlaying;
 $("back-lobby").onclick = () => isHost() && Net.updateRoom(code, { phase: "lobby" });
 
 // ---------- playing (placeholder) ----------
 function renderPlay(g) {
   rereading = false;
+  if (room.game === "most-likely-to" && room.g) return renderMLT();
   $("play-code").textContent = code;
   $("play-title").textContent = g ? g.name : "Game";
   $("play-back").hidden = !isHost();
   show("s-play");
 }
 $("play-back").onclick = () => isHost() && Net.updateRoom(code, { phase: "lobby" });
+
+// =====================================================================
+//  LOBBY SETTINGS (host)
+// =====================================================================
+const MLT_COUNTS = [5, 10, 15, 20, 30];
+function renderSettings() {
+  const show = room.game === "most-likely-to";
+  $("mlt-settings").hidden = !show;
+  if (!show) return;
+  const st = curSettings();
+  const pack = MLT_PACKS[st.pack] ? st.pack : "Funny";
+  $("mlt-packs").innerHTML = Object.keys(MLT_PACKS).map((k) =>
+    `<button type="button" data-pack="${esc(k)}" aria-pressed="${k === pack}" class="${k.includes("18") ? "spicy" : ""}">${esc(k)}</button>`).join("");
+  $("mlt-count").textContent = st.count || 10;
+}
+// keep the newest settings locally, so two quick taps don't overwrite each other
+let mySettings = null, settingsAt = 0;
+const curSettings = () => ({ pack: "Funny", count: 10, ...(room.settings || {}), ...(Date.now() - settingsAt < 3000 ? mySettings : {}) });
+function saveSettings(patch) {
+  mySettings = { ...curSettings(), ...patch }; settingsAt = Date.now();
+  renderSettings();
+  Net.updateRoom(code, { settings: mySettings }).catch(() => toast("Couldn't save"));
+}
+$("mlt-packs").addEventListener("click", (e) => { const b = e.target.closest("[data-pack]"); if (b && isHost()) saveSettings({ pack: b.dataset.pack }); });
+$("mlt-minus").onclick = () => { const c = curSettings().count, i = MLT_COUNTS.indexOf(c); saveSettings({ count: MLT_COUNTS[Math.max(0, (i < 0 ? 1 : i) - 1)] }); };
+$("mlt-plus").onclick = () => { const c = curSettings().count, i = MLT_COUNTS.indexOf(c); saveSettings({ count: MLT_COUNTS[Math.min(MLT_COUNTS.length - 1, (i < 0 ? 1 : i) + 1)] }); };
+
+// =====================================================================
+//  MOST LIKELY TO – ONLINE
+//  room.g = { stage: vote|result|final, step, n, total, pack, q, used[], tally{}, winners[], scores{}, won{} }
+//  Each vote is a secret doc rooms/CODE/votes/{uid} = { key, for }.
+//  Players only mark "voted" on their own player doc, so everyone sees WHO voted, not FOR WHOM.
+//  The host's phone counts the votes and publishes only the totals.
+// =====================================================================
+function mltDraw(pack, used) {
+  const list = MLT_PACKS[pack] || MLT_PACKS.Funny;
+  let free = list.map((q, i) => i).filter((i) => !used.includes(i));
+  if (!free.length) { used = []; free = list.map((q, i) => i); }
+  const i = free[Math.floor(Math.random() * free.length)];
+  return { i, text: list[i], used: [...used, i] };
+}
+function mltNewGame() {
+  const st = room.settings || {};
+  const pack = MLT_PACKS[st.pack] ? st.pack : "Funny";
+  const d = mltDraw(pack, []);
+  return { stage: "vote", step: 1, n: 1, total: st.count || 10, pack, q: d.text, used: d.used, tally: {}, winners: [], scores: {}, won: {} };
+}
+const mltKey = () => `${room.round}-${room.g.step}`;
+let myPick = null, pickFor = null, tallying = false;
+
+function mltSub(id) { ["mlt-vote", "mlt-wait", "mlt-result", "mlt-final"].forEach((x) => ($(x).hidden = x !== id)); }
+
+function renderMLT() {
+  const G = room.g, list = sorted(), key = mltKey();
+  document.documentElement.style.setProperty("--accent", "#6f95ff");
+  $("mlt-n").textContent = G.stage === "final" ? "Game over" : `Question ${G.n} of ${G.total}`;
+  $("mlt-prog").style.width = (Math.min(G.n, G.total) / G.total) * 100 + "%";
+  $("gm-skip").hidden = !(isHost() && G.stage === "vote");
+  $("gm-lobby").hidden = !isHost();
+  if (pickFor !== key) { pickFor = key; myPick = null; }
+  const mine = players.find((p) => p.uid === me);
+  const iVoted = mine && mine.voted === key;
+
+  if (G.stage === "vote" && !iVoted) {
+    mltSub("mlt-vote");
+    $("mlt-pack").textContent = G.pack;
+    $("mlt-q").textContent = G.q + "?";
+    $("mlt-grid").innerHTML = list.map((p) =>
+      `<button type="button" class="vote" data-vote="${p.uid}" aria-pressed="${myPick === p.uid}">${A.svg(p.avatar, 58, p.name)}<span>${esc(p.name)}${p.uid === me ? " (you)" : ""}</span></button>`).join("");
+    const pk = list.find((p) => p.uid === myPick);
+    $("mlt-lock").disabled = !pk;
+    $("mlt-lock").textContent = pk ? `Lock in vote for ${pk.name}` : "Pick someone";
+  } else if (G.stage === "vote") {
+    mltSub("mlt-wait");
+    $("mlt-q2").textContent = G.q + "?";
+    const pk = list.find((p) => p.uid === myPick);
+    $("mlt-mypick").innerHTML = pk ? A.svg(pk.avatar, 84, "You voted for " + pk.name) : "";
+    const votedN = list.filter((p) => p.voted === key).length;
+    const waitingFor = list.filter((p) => p.voted !== key && online(p)).length;
+    $("mlt-waiting").textContent = waitingFor ? `${votedN} of ${list.length} voted · waiting for ${waitingFor}…` : "Everyone voted. Counting…";
+    $("mlt-voted").innerHTML = list.map((p) => `<span class="${p.voted === key ? "v" : "w"}">${A.svg(p.avatar, 38, p.name + (p.voted === key ? " voted" : " hasn't voted"))}</span>`).join("");
+    $("mlt-force").hidden = !(isHost() && votedN > 0 && waitingFor > 0);
+    // the host counts automatically once every online player voted
+    if (isHost() && waitingFor === 0) mltTally();
+  } else if (G.stage === "result") {
+    mltSub("mlt-result");
+    const winners = G.winners.map((u) => list.find((p) => p.uid === u) || { name: "?", avatar: {} });
+    const max = Math.max(0, ...Object.values(G.tally));
+    $("mlt-win-av").innerHTML = winners.map((p) => A.svg(p.avatar, winners.length > 1 ? 70 : 96, p.name)).join("");
+    $("mlt-intro").textContent = winners.length > 1 ? "It's a tie!" : "The group has spoken";
+    $("mlt-win").textContent = names(winners.map((p) => p.name)) || "Nobody";
+    $("mlt-text").textContent = `${winners.length > 1 ? "are" : "is"} most likely to ${G.q}`;
+    const total = Object.values(G.tally).reduce((a, b) => a + b, 0);
+    $("mlt-votes").textContent = winners.length > 1 ? `${max} votes each` : `${max} of ${total} votes`;
+    $("mlt-bars").innerHTML = Object.entries(G.tally).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([u, v]) => {
+      const p = list.find((x) => x.uid === u) || { name: "?", avatar: {} };
+      return `<div class="barrow ${v === max ? "top" : ""}">${A.svg(p.avatar, 34)}<span class="n">${esc(p.name)}</span><div class="track"><div class="fill" style="width:${(v / max) * 100}%"></div></div><b>${v}</b></div>`;
+    }).join("");
+    $("mlt-next").hidden = !isHost();
+    $("mlt-next-wait").hidden = isHost();
+    $("mlt-next").textContent = G.n >= G.total ? "See the verdict" : "Next question";
+  } else {
+    mltSub("mlt-final");
+    const order = list.slice().sort((a, b) => (G.scores[b.uid] || 0) - (G.scores[a.uid] || 0));
+    const best = order.length ? G.scores[order[0].uid] || 0 : 0;
+    const champs = best > 0 ? order.filter((p) => (G.scores[p.uid] || 0) === best) : [];
+    $("mlt-champ-av").innerHTML = champs.map((p) => A.svg(p.avatar, 76, p.name)).join("");
+    $("mlt-champ").textContent = champs.length ? names(champs.map((p) => p.name)) : "Nobody";
+    $("mlt-champ-times").textContent = champs.length ? `Picked ${best} time${best === 1 ? "" : "s"}` : "";
+    const qs = champs.length === 1 ? (G.won[champs[0].uid] || []) : [];
+    $("mlt-champ-list").textContent = qs.length ? "Most likely to " + (qs.length > 2 ? qs.slice(0, 2).join(", ") + " and more" : qs.join(" and ")) : "";
+    let place = 0, last = null;
+    $("mlt-rank").innerHTML = order.filter((p) => !champs.includes(p)).map((p, i) => {
+      const t = G.scores[p.uid] || 0;
+      if (t !== last) { place = champs.length + i + 1; last = t; }
+      return `<div><b class="pl">${t ? place : "–"}</b>${A.svg(p.avatar, 38, p.name)}<span class="n">${esc(p.name)}</span><span class="muted" style="font-size:14px">${t} time${t === 1 ? "" : "s"}</span></div>`;
+    }).join("");
+    $("mlt-final-host").hidden = !isHost();
+    $("mlt-final-wait").hidden = isHost();
+  }
+  show("s-mlt");
+}
+
+$("mlt-grid").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-vote]"); if (!b) return;
+  myPick = b.dataset.vote;
+  try { navigator.vibrate && navigator.vibrate(10); } catch {}
+  renderMLT();
+});
+$("mlt-lock").onclick = async () => {
+  if (!myPick) return;
+  const key = mltKey();
+  $("mlt-lock").disabled = true;
+  try {
+    await Net.setVote(code, { key, for: myPick });
+    await Net.updateMe(code, { voted: key, seen: Date.now() });
+  } catch (e) { console.warn(e); toast("Couldn't send your vote. Try again."); $("mlt-lock").disabled = false; }
+};
+
+async function mltTally() {
+  if (tallying || !isHost() || room.g.stage !== "vote") return;
+  tallying = true;
+  const G = room.g, key = mltKey();
+  try {
+    const votes = (await Net.getVotes(code)).filter((v) => v.key === key);
+    const tally = {};
+    votes.forEach((v) => (tally[v.for] = (tally[v.for] || 0) + 1));
+    const max = Math.max(0, ...Object.values(tally));
+    const winners = max > 0 ? Object.keys(tally).filter((u) => tally[u] === max) : [];
+    const scores = { ...G.scores }, won = { ...G.won };
+    winners.forEach((u) => { scores[u] = (scores[u] || 0) + 1; won[u] = [...(won[u] || []), G.q]; });
+    if (room.g.stage === "vote" && mltKey() === key) await Net.updateRoom(code, { g: { ...G, stage: "result", tally, winners, scores, won } });
+  } catch (e) { console.warn(e); toast("Couldn't count the votes"); }
+  tallying = false;
+}
+$("mlt-force").onclick = mltTally;
+$("mlt-next").onclick = () => {
+  if (!isHost()) return;
+  const G = room.g;
+  if (G.n >= G.total) return Net.updateRoom(code, { g: { ...G, stage: "final" } });
+  const d = mltDraw(G.pack, G.used);
+  Net.updateRoom(code, { g: { ...G, stage: "vote", step: G.step + 1, n: G.n + 1, q: d.text, used: d.used, tally: {}, winners: [] } });
+};
+$("mlt-again").onclick = () => isHost() && Net.updateRoom(code, { round: (room.round || 0) + 1, g: mltNewGame() });
+$("mlt-lobby").onclick = () => isHost() && Net.updateRoom(code, { phase: "lobby" });
+
+// ---------- in-game menu ----------
+document.addEventListener("click", (e) => { if (e.target.closest("[data-gmenu]")) { $("gmenu").hidden = false; $("gm-continue").focus(); } });
+$("gm-continue").onclick = () => ($("gmenu").hidden = true);
+$("gmenu").addEventListener("click", (e) => { if (e.target.id === "gmenu") $("gmenu").hidden = true; });
+$("gm-rules").onclick = () => { $("gmenu").hidden = true; rereadInGame(); };
+$("gm-skip").onclick = () => {
+  $("gmenu").hidden = true;
+  if (!isHost() || room.g.stage !== "vote") return;
+  const G = room.g, d = mltDraw(G.pack, G.used);
+  Net.updateRoom(code, { g: { ...G, step: G.step + 1, q: d.text, used: d.used } });
+};
+$("gm-lobby").onclick = () => { $("gmenu").hidden = true; if (isHost()) Net.updateRoom(code, { phase: "lobby" }); };
+$("gm-leave").onclick = () => { $("gmenu").hidden = true; $("leave").click(); };
+
+// rules overlay during a game (reuses the rules screen content)
+function rereadInGame() {
+  const base = RULES[room.game]; if (!base) return;
+  const r = base.online ? { ...base, ...base.online } : base;
+  const box = document.createElement("div");
+  box.className = "modal"; box.style.alignItems = "stretch"; box.style.padding = "0";
+  box.innerHTML = `<div style="width:100%;max-width:460px;margin:0 auto;overflow:auto;background:linear-gradient(160deg,#120b1f,#2a1238);padding:calc(env(safe-area-inset-top) + 20px) 22px 24px;display:flex;flex-direction:column;gap:14px" role="dialog" aria-modal="true" aria-label="Rules">
+    <p class="label">Rules &amp; how to play</p><h2 class="big" style="font-size:38px;color:var(--accent)">${esc(r.title)}</h2>
+    <div class="panel"><p class="label" style="color:var(--accent)">How to play</p><ol class="rules-list">${r.how.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div>
+    <div class="panel"><p class="label" style="color:var(--accent)">Rules</p><ul class="rules-list">${r.rules.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+    <div class="panel punish"><p class="label" style="color:#ff8aa6">Points &amp; punishments</p><ul class="rules-list">${r.punish.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+    <button class="btn yellow">Back to the game</button></div>`;
+  box.querySelector("button").onclick = () => box.remove();
+  document.body.appendChild(box);
+  box.querySelector("button").focus();
+}
 
 if (profile && profile.name) boot();
 </script>

@@ -87,5 +87,11 @@ const updateMe = (code, patch) => F.updateDoc(playerRef(code, uid()), patch);
 const removePlayer = (code, id) => F.deleteDoc(playerRef(code, id));
 const deleteRoom = (code) => F.deleteDoc(roomRef(code));
 const takeHost = (code) => F.updateDoc(roomRef(code), { host: uid() });
+// votes: you write only your own; only the host can read them all (see firestore.rules)
+const setVote = (code, data) => F.setDoc(F.doc(db, "rooms", code, "votes", uid()), data);
+async function getVotes(code) {
+  const qs = await F.getDocs(F.collection(db, "rooms", code, "votes"));
+  return qs.docs.map((d) => ({ uid: d.id, ...d.data() }));
+}
 
-export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost };
+export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost, setVote, getVotes };
