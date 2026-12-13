@@ -124,6 +124,25 @@
     .rank b.pl { width: 22px; color: var(--muted); text-align: center; }
     .rank .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+    /* Imposter online */
+    .holder { min-height: 230px; border-radius: 28px; border: 2px dashed var(--edge); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 22px; text-align: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; cursor: pointer; width: 100%; }
+    .holder .hid { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .holder .role { display: none; flex-direction: column; align-items: center; gap: 8px; }
+    .holder.show { border-style: solid; }
+    .holder.show .hid { display: none; }
+    .holder.show .role { display: flex; }
+    .holder.show.civ { border-color: var(--yellow); background: rgba(230,184,92,.08); }
+    .holder.show.imp { border-color: var(--pink); background: rgba(255,79,123,.1); }
+    .word { font-size: clamp(36px, 11vw, 50px); }
+    .civ .word { color: var(--yellow); }
+    .imp .word { color: var(--pink); }
+    .hintbox { padding: 8px 14px; border-radius: 12px; background: rgba(0,0,0,.25); font-size: 15px; }
+    .timer { font-size: 76px; }
+    .timer.low { color: var(--pink); }
+    .guess-in { width: 100%; height: 60px; border-radius: 16px; border: 2px solid var(--edge); background: rgba(0,0,0,.25); color: #fff; font: inherit; font-size: 22px; text-align: center; }
+    .guess-in:focus { outline: none; border-color: var(--pink); }
+    .outcome { padding: 6px 14px; border-radius: 999px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; }
+
     /* modal */
     .modal { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(5,3,10,.75); }
     .modal[hidden] { display: none; }
@@ -193,6 +212,16 @@
     <div id="host-pick">
       <p class="label" style="margin-bottom:8px">Pick a game</p>
       <div class="games" id="games"></div>
+    </div>
+    <div class="panel" id="imp-settings" hidden>
+      <p class="label">Category</p>
+      <div class="opts" id="imp-cats" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><span>Imposters</span>
+        <div class="stepper"><button type="button" id="imp-iminus" aria-label="Fewer imposters">−</button><b id="imp-icount">1</b><button type="button" id="imp-iplus" aria-label="More imposters">+</button></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><span>Talk time</span>
+        <div class="stepper"><button type="button" id="imp-tminus" aria-label="Less time">−</button><b id="imp-time">3:00</b><button type="button" id="imp-tplus" aria-label="More time">+</button></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><span>Hint for the imposter</span>
+        <button type="button" class="small" id="imp-hints" aria-pressed="true">On</button></div>
     </div>
     <div class="panel" id="mlt-settings" hidden>
       <p class="label">Question pack</p>
@@ -317,6 +346,111 @@
     </div>
   </section>
 
+  <!-- Imposter online -->
+  <section class="screen" id="s-imp">
+    <div class="top">
+      <button class="menu-btn" data-gmenu aria-label="Open game menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+      <p class="muted" id="imp-top" style="font-size:14px"></p>
+    </div>
+
+    <!-- 1. see your role -->
+    <div id="imp-role" class="grow" style="display:flex;flex-direction:column;gap:14px">
+      <div style="text-align:center"><p class="muted">Your secret role</p><p style="font-size:14px;margin-top:4px" class="muted">Hide your screen from the others</p></div>
+      <button type="button" class="holder" id="imp-holder" aria-label="Hold to see your role">
+        <span class="hid">
+          <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#e6b85c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span class="big" style="font-size:24px">Hold to reveal</span><span class="muted" style="font-size:14px">Let go to hide it</span></span>
+        <span class="role" id="imp-role-in"></span>
+      </button>
+      <p class="muted" id="imp-got-count" style="text-align:center;font-size:14px"></p>
+      <div class="voted-row" id="imp-got-row"></div>
+      <div class="grow"></div>
+      <button class="btn yellow" id="imp-got" disabled>Got it</button>
+    </div>
+
+    <!-- 2. talk -->
+    <div id="imp-talk" class="grow" style="display:flex;flex-direction:column;gap:14px" hidden>
+      <div class="panel" style="align-items:center;text-align:center;gap:6px">
+        <p class="label">Say one word each</p>
+        <p class="big timer" id="imp-timer" role="timer">3:00</p>
+        <p class="muted"><b id="imp-starter" style="color:var(--yellow)">Name</b> starts, then go around</p>
+      </div>
+      <button type="button" class="holder" id="imp-holder2" style="min-height:150px" aria-label="Hold to see your role again">
+        <span class="hid"><span style="font-size:16px">Hold to peek at your role</span></span>
+        <span class="role" id="imp-role-in2"></span>
+      </button>
+      <div class="grow"></div>
+      <div id="imp-talk-host" style="display:grid;grid-template-columns:1fr 2fr;gap:10px">
+        <button class="btn ghost" id="imp-more">+30 s</button>
+        <button class="btn" id="imp-vote-now" style="background:var(--pink);color:var(--ink)">Vote now</button>
+      </div>
+    </div>
+
+    <!-- 3. vote -->
+    <div id="imp-vote" class="grow" style="display:flex;flex-direction:column;gap:14px" hidden>
+      <div><p style="font-size:18px">Who's the imposter?</p><p class="muted" style="font-size:13px;margin-top:2px">Your vote is secret. You can't vote for yourself.</p></div>
+      <p class="error" id="imp-note" style="text-align:left"></p>
+      <div class="vote-grid" id="imp-grid"></div>
+      <div class="grow"></div>
+      <button class="btn" id="imp-lock" style="background:var(--pink);color:var(--ink)" disabled>Pick someone</button>
+    </div>
+
+    <!-- 3b. vote locked -->
+    <div id="imp-wait" class="grow" style="display:flex;flex-direction:column;gap:16px" hidden>
+      <div class="grow" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center">
+        <span id="imp-mypick"></span>
+        <p class="big" style="font-size:28px;color:var(--mint)">Vote locked ✓</p>
+        <p class="muted" id="imp-waiting"></p>
+        <div class="voted-row" id="imp-voted"></div>
+      </div>
+      <button class="btn ghost" id="imp-force" hidden>Show the result now</button>
+    </div>
+
+    <!-- 4. caught: the imposter guesses -->
+    <div id="imp-guess" class="grow" style="display:flex;flex-direction:column;gap:14px" hidden>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding-top:10px">
+        <span class="outcome" style="background:rgba(230,184,92,.18);color:var(--yellow)">Caught!</span>
+        <div id="imp-caught-av"></div>
+        <h1 class="big" id="imp-caught" style="font-size:44px;color:var(--pink)"></h1>
+        <p class="muted" id="imp-caught-text"></p>
+      </div>
+      <form id="imp-guess-form" style="display:flex;flex-direction:column;gap:10px" hidden>
+        <label for="imp-guess-in" style="text-align:center">Last chance! What's the secret word?</label>
+        <input class="guess-in" id="imp-guess-in" maxlength="30" autocomplete="off" placeholder="Type your guess" />
+        <button class="btn" style="background:var(--pink);color:var(--ink)" type="submit">Send my guess</button>
+      </form>
+      <div class="panel" id="imp-guess-show" style="align-items:center;text-align:center" hidden>
+        <p class="muted" id="imp-guess-who"></p>
+        <p class="big" id="imp-guess-text" style="font-size:34px"></p>
+      </div>
+      <div class="grow"></div>
+      <div id="imp-judge" style="display:grid;grid-template-columns:1fr 1fr;gap:10px" hidden>
+        <button class="btn ghost" id="imp-wrong">Wrong</button>
+        <button class="btn" id="imp-right" style="background:var(--pink);color:var(--ink)">Correct</button>
+      </div>
+      <p class="muted" id="imp-judge-note" style="text-align:center;font-size:13px"></p>
+    </div>
+
+    <!-- 5. end of round -->
+    <div id="imp-end" class="grow" style="display:flex;flex-direction:column;gap:14px" hidden>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
+        <span class="outcome" id="imp-out-tag"></span>
+        <p class="muted">The imposter<span id="imp-out-s"></span></p>
+        <div id="imp-out-av" style="display:flex;gap:8px;justify-content:center"></div>
+        <h1 class="big" id="imp-out-names" style="font-size:44px;color:var(--pink)"></h1>
+        <p>The word was <b id="imp-out-word" style="color:var(--yellow)"></b> <span class="muted" id="imp-out-cat"></span></p>
+        <p class="big" id="imp-out-msg" style="font-size:22px;margin-top:4px"></p>
+      </div>
+      <div class="panel"><p class="label">Scoreboard</p><div class="rank" id="imp-score"></div></div>
+      <div class="grow"></div>
+      <div id="imp-end-host" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <button class="btn ghost" id="imp-lobby">Lobby</button>
+        <button class="btn" id="imp-next" style="background:var(--pink);color:var(--ink)">Next round</button>
+      </div>
+      <p class="muted" id="imp-end-wait" style="text-align:center;font-size:14px">Waiting for the host…</p>
+    </div>
+  </section>
+
   <!-- playing (placeholder until the online games arrive) -->
   <section class="screen" id="s-play">
     <div class="top"><span class="tag">Room <b id="play-code" style="letter-spacing:2px"></b></span></div>
@@ -354,6 +488,7 @@
 <script src="qrcode.js"></script>
 <script src="rules.js"></script>
 <script src="mlt-questions.js"></script>
+<script src="words.js"></script>
 <script type="module">
 import { Net } from "./net.js";
 const $ = (id) => document.getElementById(id);
@@ -645,11 +780,14 @@ $("ready").onclick = () => {
   render();
 };
 $("reread").onclick = () => { rereading = true; render(); };
-function startPlaying() {
+async function startPlaying() {
   if (!isHost()) return;
   const patch = { phase: "playing" };
-  if (room.game === "most-likely-to") patch.g = mltNewGame();
-  Net.updateRoom(code, patch).catch(() => toast("Couldn't start"));
+  try {
+    if (room.game === "most-likely-to") patch.g = mltNewGame();
+    if (room.game === "imposter") patch.g = await impNewRound(null);
+    await Net.updateRoom(code, patch);
+  } catch (e) { console.warn(e); toast("Couldn't start"); }
 }
 $("start-game").onclick = startPlaying;
 $("start-anyway").onclick = startPlaying;
@@ -658,7 +796,8 @@ $("back-lobby").onclick = () => isHost() && Net.updateRoom(code, { phase: "lobby
 // ---------- playing (placeholder) ----------
 function renderPlay(g) {
   rereading = false;
-  if (room.game === "most-likely-to" && room.g) return renderMLT();
+  if (room.game === "most-likely-to" && room.g && room.g.q) return renderMLT();
+  if (room.game === "imposter" && room.g && room.g.stage && room.g.players) return renderIMP();
   $("play-code").textContent = code;
   $("play-title").textContent = g ? g.name : "Game";
   $("play-back").hidden = !isHost();
@@ -670,7 +809,11 @@ $("play-back").onclick = () => isHost() && Net.updateRoom(code, { phase: "lobby"
 //  LOBBY SETTINGS (host)
 // =====================================================================
 const MLT_COUNTS = [5, 10, 15, 20, 30];
+const IMP_TIMES = [60, 90, 120, 180, 240, 300, 420, 600];
+const fmt = (t) => Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+const maxImps = () => Math.max(1, Math.floor((players.length - 1) / 2));
 function renderSettings() {
+  renderImpSettings();
   const show = room.game === "most-likely-to";
   $("mlt-settings").hidden = !show;
   if (!show) return;
@@ -682,7 +825,7 @@ function renderSettings() {
 }
 // keep the newest settings locally, so two quick taps don't overwrite each other
 let mySettings = null, settingsAt = 0;
-const curSettings = () => ({ pack: "Funny", count: 10, ...(room.settings || {}), ...(Date.now() - settingsAt < 3000 ? mySettings : {}) });
+const curSettings = () => ({ pack: "Funny", count: 10, cat: "Random", imps: 1, talk: 180, hints: true, ...(room.settings || {}), ...(Date.now() - settingsAt < 3000 ? mySettings : {}) });
 function saveSettings(patch) {
   mySettings = { ...curSettings(), ...patch }; settingsAt = Date.now();
   renderSettings();
@@ -691,6 +834,322 @@ function saveSettings(patch) {
 $("mlt-packs").addEventListener("click", (e) => { const b = e.target.closest("[data-pack]"); if (b && isHost()) saveSettings({ pack: b.dataset.pack }); });
 $("mlt-minus").onclick = () => { const c = curSettings().count, i = MLT_COUNTS.indexOf(c); saveSettings({ count: MLT_COUNTS[Math.max(0, (i < 0 ? 1 : i) - 1)] }); };
 $("mlt-plus").onclick = () => { const c = curSettings().count, i = MLT_COUNTS.indexOf(c); saveSettings({ count: MLT_COUNTS[Math.min(MLT_COUNTS.length - 1, (i < 0 ? 1 : i) + 1)] }); };
+
+function renderImpSettings() {
+  const show = room.game === "imposter";
+  $("imp-settings").hidden = !show;
+  if (!show) return;
+  const st = curSettings();
+  $("imp-cats").innerHTML = [...Object.keys(CATEGORIES), "Random"].map((c) =>
+    `<button type="button" data-icat="${esc(c)}" aria-pressed="${st.cat === c}">${c === "Random" ? "🎲" : CATEGORIES[c].emoji} ${esc(c)}</button>`).join("");
+  $("imp-icount").textContent = Math.min(st.imps, maxImps());
+  $("imp-time").textContent = fmt(st.talk);
+  $("imp-hints").textContent = st.hints ? "On" : "Off";
+  $("imp-hints").setAttribute("aria-pressed", st.hints);
+}
+$("imp-cats").addEventListener("click", (e) => { const b = e.target.closest("[data-icat]"); if (b && isHost()) saveSettings({ cat: b.dataset.icat }); });
+$("imp-iminus").onclick = () => saveSettings({ imps: Math.max(1, Math.min(curSettings().imps, maxImps()) - 1) });
+$("imp-iplus").onclick = () => saveSettings({ imps: Math.min(maxImps(), curSettings().imps + 1) });
+$("imp-tminus").onclick = () => { const i = IMP_TIMES.indexOf(curSettings().talk); saveSettings({ talk: IMP_TIMES[Math.max(0, (i < 0 ? 3 : i) - 1)] }); };
+$("imp-tplus").onclick = () => { const i = IMP_TIMES.indexOf(curSettings().talk); saveSettings({ talk: IMP_TIMES[Math.min(IMP_TIMES.length - 1, (i < 0 ? 3 : i) + 1)] }); };
+$("imp-hints").onclick = () => saveSettings({ hints: !curSettings().hints });
+
+// =====================================================================
+//  IMPOSTER – ONLINE
+//  room.g (everyone can read):  { stage: roles|talk|vote|guess|end, step, n, starter, talk, note,
+//                                 accused, caught, guess, guessOk, outcome, reveal{imposters,word,cat}, scores{} }
+//  secrets/{uid}  (only that player):  { key, role: "civ"|"imp", word | hint, cat, others[] }
+//  secrets/_game  (only the host):     { key, imposters[], word, hint, cat }
+//  The imposters and the word are only put into room.g at the end of the round.
+// =====================================================================
+const impKey = () => `${room.round}-${room.g.n}`;
+const voteKey = () => `${room.round}-${room.g.n}-${room.g.step}`;
+let impSecret = null, impSecretKey = null, impPick = null, impPickFor = null, impBusy = false;
+let talkFor = null, talkStart = 0, talkTimer = null, judging = false;
+
+function impUsedWords() { try { return JSON.parse(localStorage.getItem("gn_imp_online_used") || "[]"); } catch { return []; } }
+async function impNewRound(prev) {
+  const st = curSettings();
+  const list = sorted().filter(online);
+  const catName = st.cat === "Random" || !CATEGORIES[st.cat] ? Object.keys(CATEGORIES)[Math.floor(Math.random() * Object.keys(CATEGORIES).length)] : st.cat;
+  let used = impUsedWords();
+  let pool = CATEGORIES[catName].words.filter((w) => !used.includes(catName + ":" + w.w));
+  if (!pool.length) { used = used.filter((u) => !u.startsWith(catName + ":")); pool = CATEGORIES[catName].words; }
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  try { localStorage.setItem("gn_imp_online_used", JSON.stringify([...used, catName + ":" + pick.w])); } catch {}
+  const n = prev ? prev.n + 1 : 1;
+  const key = `${room.round}-${n}`;
+  const shuffled = list.slice().sort(() => Math.random() - .5);
+  const imposters = shuffled.slice(0, Math.min(st.imps, Math.max(1, Math.floor((list.length - 1) / 2)))).map((p) => p.uid);
+  await Net.setSecret(code, "_game", { key, imposters, word: pick.w, hint: pick.h, cat: catName });
+  await Promise.all(list.map((p) => {
+    const imp = imposters.includes(p.uid);
+    const others = imposters.filter((u) => u !== p.uid).map((u) => (list.find((x) => x.uid === u) || {}).name);
+    return Net.setSecret(code, p.uid, imp
+      ? { key, role: "imp", cat: catName, hint: st.hints ? pick.h : null, others }
+      : { key, role: "civ", cat: catName, word: pick.w });
+  }));
+  return { stage: "roles", n, step: 1, starter: list[Math.floor(Math.random() * list.length)].uid, talk: st.talk,
+           note: "", accused: null, caught: null, guess: null, guessOk: null, outcome: null, reveal: null,
+           scores: prev ? prev.scores : {}, players: list.map((p) => p.uid) };
+}
+
+function impSub(id) { ["imp-role", "imp-talk", "imp-vote", "imp-wait", "imp-guess", "imp-end"].forEach((x) => ($(x).hidden = x !== id)); }
+const pname = (u) => (players.find((p) => p.uid === u) || { name: "?" }).name;
+const pav = (u, size) => A.svg((players.find((p) => p.uid === u) || {}).avatar || {}, size, pname(u));
+
+function roleHTML(sec) {
+  if (!sec) return `<span class="muted">Loading your role…</span>`;
+  if (sec.role === "imp") return `<span class="outcome" style="background:rgba(255,79,123,.18);color:var(--pink)">Secret role</span>
+    <span class="muted">You are the</span><span class="big word">IMPOSTER</span><span class="muted" style="font-size:14px">Category: ${esc(sec.cat)}</span>
+    ${sec.hint ? `<span class="hintbox">Hint: <b style="color:var(--pink)">${esc(sec.hint)}</b></span>` : ""}
+    ${sec.others && sec.others.length ? `<span class="muted" style="font-size:13px">Other imposter${sec.others.length > 1 ? "s" : ""}: ${sec.others.map(esc).join(", ")}</span>` : ""}`;
+  return `<span class="outcome" style="background:rgba(230,184,92,.18);color:var(--yellow)">You are a civilian</span>
+    <span class="muted">The secret word is</span><span class="big word">${esc(sec.word)}</span><span class="muted" style="font-size:14px">Category: ${esc(sec.cat)}</span>`;
+}
+
+async function impLoadSecret() {
+  const key = impKey();
+  if (impSecretKey === key) return;
+  impSecretKey = key; impSecret = null;
+  try {
+    for (let i = 0; i < 6 && (!impSecret || impSecret.key !== key); i++) {
+      impSecret = await Net.getSecret(code);
+      if (!impSecret || impSecret.key !== key) await new Promise((r) => setTimeout(r, 500));
+    }
+  } catch (e) { console.warn(e); }
+  if (!impSecret || impSecret.key !== key) impSecret = { role: "none" };
+  renderIMP();
+}
+
+function renderIMP() {
+  const G = room.g, list = sorted(), key = impKey(), vkey = voteKey();
+  document.documentElement.style.setProperty("--accent", "#ff4f7b");
+  $("gm-skip").hidden = true;
+  $("gm-lobby").hidden = !isHost();
+  const inRound = (G.players || []).includes(me);
+  const mine = players.find((p) => p.uid === me) || {};
+  if (["roles", "talk", "vote"].includes(G.stage) && inRound) impLoadSecret();
+  if (G.stage !== "talk") clearInterval(talkTimer);
+
+  if (G.stage === "roles") {
+    $("imp-top").textContent = `Round ${G.n}`;
+    impSub("imp-role");
+    const sec = impSecret && impSecret.key === key ? impSecret : null;
+    const h = $("imp-holder");
+    h.classList.toggle("civ", !!sec && sec.role === "civ"); h.classList.toggle("imp", !!sec && sec.role === "imp");
+    $("imp-role-in").innerHTML = inRound ? roleHTML(sec) : `<span class="muted">You joined during this round. You'll play the next one.</span>`;
+    const got = list.filter((p) => p.got === key && (G.players || []).includes(p.uid));
+    const need = list.filter((p) => (G.players || []).includes(p.uid) && online(p));
+    $("imp-got-count").textContent = `${got.length} of ${need.length} have seen their role`;
+    $("imp-got-row").innerHTML = list.filter((p) => (G.players || []).includes(p.uid)).map((p) => `<span class="${p.got === key ? "v" : "w"}">${A.svg(p.avatar, 34, p.name)}</span>`).join("");
+    if (impSeenFor !== key) { impSeenFor = key; impSeenOnce = false; }
+    const iGot = mine.got === key;
+    $("imp-got").disabled = iGot || !impSeenOnce;
+    $("imp-got").textContent = iGot ? "Waiting for the others…" : impSeenOnce ? "Got it" : "Hold the card first";
+    if (isHost() && need.length && need.every((p) => p.got === key)) impGo({ stage: "talk" });
+  } else if (G.stage === "talk") {
+    $("imp-top").textContent = `Round ${G.n}`;
+    impSub("imp-talk");
+    $("imp-starter").textContent = pname(G.starter);
+    const sec = impSecret && impSecret.key === key ? impSecret : null;
+    $("imp-holder2").classList.toggle("civ", !!sec && sec.role === "civ"); $("imp-holder2").classList.toggle("imp", !!sec && sec.role === "imp");
+    $("imp-role-in2").innerHTML = inRound ? roleHTML(sec) : "";
+    $("imp-talk-host").hidden = !isHost();
+    if (talkFor !== key) { talkFor = key; talkStart = Date.now(); }
+    clearInterval(talkTimer);
+    const tick = () => {
+      const left = Math.max(0, Math.round(G.talk - (Date.now() - talkStart) / 1000));
+      $("imp-timer").textContent = fmt(left);
+      $("imp-timer").classList.toggle("low", left <= 10);
+      if (left <= 0) { clearInterval(talkTimer); if (isHost()) impGo({ stage: "vote" }); }
+    };
+    tick(); talkTimer = setInterval(tick, 500);
+  } else if (G.stage === "vote") {
+    $("imp-top").textContent = `Round ${G.n} · vote`;
+    if (impPickFor !== vkey) { impPickFor = vkey; impPick = null; }
+    const voters = list.filter((p) => (G.players || []).includes(p.uid));
+    if (!inRound) { impSub("imp-wait"); $("imp-mypick").innerHTML = ""; $("imp-waiting").textContent = "You'll play the next round."; $("imp-voted").innerHTML = ""; $("imp-force").hidden = true; }
+    else if (mine.voted !== vkey) {
+      impSub("imp-vote");
+      $("imp-note").textContent = G.note || "";
+      $("imp-grid").innerHTML = voters.filter((p) => p.uid !== me).map((p) =>
+        `<button type="button" class="vote" data-ivote="${p.uid}" aria-pressed="${impPick === p.uid}">${A.svg(p.avatar, 58, p.name)}<span>${esc(p.name)}</span></button>`).join("");
+      const pk = voters.find((p) => p.uid === impPick);
+      $("imp-lock").disabled = !pk;
+      $("imp-lock").textContent = pk ? `Lock in vote for ${pk.name}` : "Pick someone";
+    } else {
+      impSub("imp-wait");
+      $("imp-mypick").innerHTML = impPick ? pav(impPick, 84) : "";
+      const votedN = voters.filter((p) => p.voted === vkey).length;
+      const waitingFor = voters.filter((p) => p.voted !== vkey && online(p)).length;
+      $("imp-waiting").textContent = waitingFor ? `${votedN} of ${voters.length} voted · waiting for ${waitingFor}…` : "Everyone voted. Counting…";
+      $("imp-voted").innerHTML = voters.map((p) => `<span class="${p.voted === vkey ? "v" : "w"}">${A.svg(p.avatar, 38, p.name)}</span>`).join("");
+      $("imp-force").hidden = !(isHost() && votedN > 0 && waitingFor > 0);
+      if (isHost() && waitingFor === 0) impTally();
+    }
+  } else if (G.stage === "guess") {
+    $("imp-top").textContent = `Round ${G.n}`;
+    impSub("imp-guess");
+    $("imp-caught-av").innerHTML = pav(G.accused, 90);
+    $("imp-caught").textContent = pname(G.accused);
+    const meCaught = G.accused === me;
+    $("imp-caught-text").textContent = meCaught ? "They caught you!" : `${pname(G.accused)} is the imposter${(G.impCount || 1) > 1 ? " (one of them)" : ""}! They get one guess at the word.`;
+    $("imp-guess-form").hidden = !(meCaught && !G.guess);
+    $("imp-guess-show").hidden = !G.guess;
+    $("imp-guess-who").textContent = `${pname(G.accused)} guessed`;
+    $("imp-guess-text").textContent = G.guess ? `"${G.guess}"` : "";
+    $("imp-judge").hidden = !isHost();
+    $("imp-right").disabled = !G.guess;
+    $("imp-wrong").textContent = G.guess ? "Wrong" : "Skip guess";
+    $("imp-judge-note").textContent = !G.guess ? (meCaught ? "" : `Waiting for ${pname(G.accused)} to guess…`) : isHost() ? `The word was "${impGameWord || "…"}". Was the guess right?` : "The host checks the guess…";
+    if (isHost() && !impGameWord) impLoadGame();
+    if (isHost() && !G.guess) impWatchGuess();
+  } else if (G.stage === "end") {
+    $("imp-top").textContent = `Round ${G.n} · result`;
+    impSub("imp-end");
+    const R = G.reveal || { imposters: [], word: "?", cat: "" };
+    const plural = R.imposters.length > 1;
+    const tagCol = G.outcome === "civilians" ? ["rgba(230,184,92,.18)", "var(--yellow)", "Civilians win"] : ["rgba(255,79,123,.18)", "var(--pink)", "Imposter wins"];
+    $("imp-out-tag").style.background = tagCol[0]; $("imp-out-tag").style.color = tagCol[1]; $("imp-out-tag").textContent = tagCol[2];
+    $("imp-out-s").textContent = plural ? "s were" : " was";
+    $("imp-out-av").innerHTML = R.imposters.map((u) => pav(u, 76)).join("");
+    $("imp-out-names").textContent = names(R.imposters.map(pname));
+    $("imp-out-word").textContent = R.word;
+    $("imp-out-cat").textContent = R.cat ? `(${R.cat})` : "";
+    $("imp-out-msg").textContent = {
+      imposterWin: G.accused ? `You voted out ${pname(G.accused)}. Wrong person! 😈` : "Nobody caught the imposter 😈",
+      imposterGuess: `${pname(G.accused)} was caught but guessed the word!`,
+      civilians: "Caught! Civilians win 🎉",
+    }[G.outcome] || "";
+    const sc = G.scores || {};
+    $("imp-score").innerHTML = list.slice().sort((a, b) => (sc[b.uid] || 0) - (sc[a.uid] || 0)).map((p) =>
+      `<div>${A.svg(p.avatar, 36, p.name)}<span class="n">${esc(p.name)}</span><b>${sc[p.uid] || 0}</b>${G.gained && G.gained[p.uid] ? `<span style="color:var(--yellow);font-size:13px">+${G.gained[p.uid]}</span>` : ""}</div>`).join("");
+    $("imp-end-host").hidden = !isHost();
+    $("imp-end-wait").hidden = isHost();
+  }
+  show("s-imp");
+}
+
+// host helper: update the game state safely
+function impGo(patch) {
+  if (!isHost() || impBusy) return;
+  impBusy = true;
+  Net.updateRoom(code, { g: { ...room.g, ...patch } }).catch(() => toast("Couldn't update the game")).finally(() => (impBusy = false));
+}
+
+// hold to reveal (role card)
+let impSeenOnce = false, impSeenFor = null;
+function holdable(el) {
+  const on = (e) => {
+    e.preventDefault(); el.classList.add("show");
+    if (el.id === "imp-holder" && impSecret && impSecret.key === impKey() && impSecret.role !== "none") {
+      impSeenOnce = true;
+      if (!$("imp-got").textContent.startsWith("Waiting")) { $("imp-got").disabled = false; $("imp-got").textContent = "Got it"; }
+    }
+  };
+  const off = () => el.classList.remove("show");
+  el.addEventListener("pointerdown", on);
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, off));
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+  el.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") on(e); });
+  el.addEventListener("keyup", off);
+}
+holdable($("imp-holder")); holdable($("imp-holder2"));
+$("imp-got").onclick = () => Net.updateMe(code, { got: impKey(), seen: Date.now() }).catch(() => toast("Couldn't send. Try again."));
+
+// host controls while talking
+$("imp-more").onclick = () => impGo({ talk: room.g.talk + 30 });
+$("imp-vote-now").onclick = () => impGo({ stage: "vote" });
+
+// voting
+$("imp-grid").addEventListener("click", (e) => { const b = e.target.closest("[data-ivote]"); if (!b) return; impPick = b.dataset.ivote; renderIMP(); });
+$("imp-lock").onclick = async () => {
+  if (!impPick) return;
+  const vkey = voteKey();
+  $("imp-lock").disabled = true;
+  try { await Net.setVote(code, { key: vkey, for: impPick }); await Net.updateMe(code, { voted: vkey, seen: Date.now() }); }
+  catch (e) { console.warn(e); toast("Couldn't send your vote. Try again."); $("imp-lock").disabled = false; }
+};
+let impTallying = false;
+async function impTally() {
+  if (impTallying || !isHost() || room.g.stage !== "vote") return;
+  impTallying = true;
+  const G = room.g, vkey = voteKey();
+  try {
+    const votes = (await Net.getVotes(code)).filter((v) => v.key === vkey);
+    const tally = {};
+    votes.forEach((v) => (tally[v.for] = (tally[v.for] || 0) + 1));
+    const max = Math.max(0, ...Object.values(tally));
+    const top = Object.keys(tally).filter((u) => tally[u] === max);
+    if (voteKey() !== vkey || room.g.stage !== "vote") return;
+    if (!top.length) { await Net.updateRoom(code, { g: { ...G, step: G.step + 1, note: "Nobody voted. Vote again." } }); }
+    else if (top.length > 1) {
+      await Net.updateRoom(code, { g: { ...G, step: G.step + 1, note: `It's a tie between ${names(top.map(pname))}. Talk it out and vote again.` } });
+    } else {
+      const game = await Net.getSecret(code, "_game");
+      const accused = top[0], caught = game.imposters.includes(accused);
+      if (caught) await Net.updateRoom(code, { g: { ...G, stage: "guess", accused, caught: true, impCount: game.imposters.length, note: "" } });
+      else await impFinish({ ...G, accused, caught: false }, game, "imposterWin");
+    }
+  } catch (e) { console.warn(e); toast("Couldn't count the votes"); }
+  finally { impTallying = false; }
+}
+$("imp-force").onclick = impTally;
+
+// the caught imposter types a guess (sent like a secret vote; only the host can read it)
+$("imp-guess-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const g = $("imp-guess-in").value.trim();
+  if (!g) return;
+  try { await Net.setVote(code, { key: "guess-" + voteKey(), guess: g.slice(0, 30) }); $("imp-guess-form").hidden = true; toast("Guess sent!"); }
+  catch { toast("Couldn't send. Try again."); }
+});
+let impGameWord = null, impGameFor = null, guessPoll = null;
+async function impLoadGame() {
+  if (impGameFor === impKey()) return;
+  impGameFor = impKey();
+  try { const g = await Net.getSecret(code, "_game"); impGameWord = g ? g.word : null; renderIMP(); } catch {}
+}
+function impWatchGuess() {
+  if (guessPoll) return;
+  guessPoll = setInterval(async () => {
+    if (!isHost() || !room.g || room.g.stage !== "guess" || room.g.guess) { clearInterval(guessPoll); guessPoll = null; return; }
+    try {
+      const v = (await Net.getVotes(code)).find((x) => x.key === "guess-" + voteKey() && x.uid === room.g.accused);
+      if (v && v.guess) { clearInterval(guessPoll); guessPoll = null; impGo({ guess: v.guess }); }
+    } catch {}
+  }, 1200);
+}
+async function impJudge(ok) {
+  if (!isHost() || judging) return;
+  judging = true;
+  try { const game = await Net.getSecret(code, "_game"); await impFinish({ ...room.g, guessOk: ok }, game, ok ? "imposterGuess" : "civilians"); }
+  catch { toast("Couldn't finish the round"); }
+  judging = false;
+}
+$("imp-right").onclick = () => impJudge(true);
+$("imp-wrong").onclick = () => impJudge(false);
+
+// points: not caught +2 each imposter · caught but guessed +1 each imposter · caught & wrong +1 each civilian
+async function impFinish(G, game, outcome) {
+  const civs = (G.players || []).filter((u) => !game.imposters.includes(u));
+  const gained = {};
+  if (outcome === "imposterWin") game.imposters.forEach((u) => (gained[u] = 2));
+  if (outcome === "imposterGuess") game.imposters.forEach((u) => (gained[u] = 1));
+  if (outcome === "civilians") civs.forEach((u) => (gained[u] = 1));
+  const scores = { ...(G.scores || {}) };
+  Object.entries(gained).forEach(([u, n]) => (scores[u] = (scores[u] || 0) + n));
+  await Net.updateRoom(code, { g: { ...G, stage: "end", outcome, gained, scores, reveal: { imposters: game.imposters, word: game.word, cat: game.cat } } });
+}
+$("imp-next").onclick = async () => {
+  if (!isHost()) return;
+  $("imp-next").disabled = true;
+  try { const g = await impNewRound(room.g); await Net.updateRoom(code, { g }); }
+  catch (e) { console.warn(e); toast("Couldn't start the next round"); }
+  $("imp-next").disabled = false;
+};
+$("imp-lobby").onclick = () => isHost() && Net.updateRoom(code, { phase: "lobby" });
 
 // =====================================================================
 //  MOST LIKELY TO – ONLINE

@@ -91,9 +91,15 @@ const deleteRoom = (code) => F.deleteDoc(roomRef(code));
 const takeHost = (code) => F.updateDoc(roomRef(code), { host: uid() });
 // votes: you write only your own; only the host can read them all (see firestore.rules)
 const setVote = (code, data) => F.setDoc(F.doc(db, "rooms", code, "votes", uid()), data);
+// secrets: the host writes each player's secret role; you can only read your own (see firestore.rules)
+const setSecret = (code, id, data) => F.setDoc(F.doc(db, "rooms", code, "secrets", id), data);
+async function getSecret(code, id) {
+  const snap = await F.getDoc(F.doc(db, "rooms", code, "secrets", id || uid()));
+  return snap.exists() ? snap.data() : null;
+}
 async function getVotes(code) {
   const qs = await F.getDocs(F.collection(db, "rooms", code, "votes"));
   return qs.docs.map((d) => ({ uid: d.id, ...d.data() }));
 }
 
-export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost, setVote, getVotes };
+export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost, setVote, getVotes, setSecret, getSecret };
