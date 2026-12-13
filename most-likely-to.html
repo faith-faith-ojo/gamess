@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#120b1f" />
+  <title>Most Likely To · Game Night</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="favicon-64.png" type="image/png" sizes="64x64" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <style>
+    @font-face { font-family: "Bagel Fat One"; src: url(bagel-fat-one.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 800; src: url(nunito-800.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 900; src: url(nunito-900.woff2) format("woff2"); font-display: swap; }
+
+    :root {
+      --bg1: #120b1f; --bg2: #3a1238;
+      --text: #f4eefc; --muted: #b9adc9;
+      --surface: rgba(255, 255, 255, .07); --surface2: rgba(255, 255, 255, .12);
+      --edge: rgba(255, 255, 255, .14);
+      --yellow: #e6b85c; --pink: #ff4f7b; --pink-text: #ff8aa6; --ink: #16101f;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: #120b1f; }
+    html, body { min-height: 100%; }
+    body {
+      font-family: "Nunito", system-ui, sans-serif; font-weight: 800; color: var(--text);
+      background: linear-gradient(160deg, var(--bg1), var(--bg2)); background-attachment: fixed;
+      -webkit-tap-highlight-color: transparent;
+    }
+    main {
+      max-width: 460px; min-height: 100vh; min-height: 100dvh; margin: 0 auto;
+      padding: calc(env(safe-area-inset-top) + 18px) 22px calc(env(safe-area-inset-bottom) + 24px);
+      display: flex; flex-direction: column;
+    }
+    .screen { display: none; flex: 1; flex-direction: column; gap: 16px; }
+    .screen.active { display: flex; animation: inn .35s ease both; }
+    @keyframes inn { from { opacity: 0; transform: translateY(14px); } }
+
+    .big { font-family: "Bagel Fat One", "Arial Black", sans-serif; font-weight: 400; line-height: 1.05; }
+    .label { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+    .muted { color: var(--muted); }
+    .grow { flex: 1; }
+    .center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; min-height: 44px; gap: 10px; }
+    .back { color: var(--muted); text-decoration: none; font-size: 15px; padding: 10px 0; }
+    .panel { background: var(--surface); border: 1.5px solid var(--edge); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .row small { display: block; font-size: 13px; color: var(--muted); font-weight: 800; }
+    .pill { align-self: center; padding: 5px 12px; border-radius: 999px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; background: rgba(230, 184, 92, .18); color: var(--yellow); }
+
+    button, .btn { font: inherit; color: inherit; border: none; cursor: pointer; }
+    .btn { display: flex; align-items: center; justify-content: center; min-height: 58px; padding: 0 18px; border-radius: 18px; font-size: 19px; font-weight: 900; text-decoration: none; transition: transform .1s; }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .35; pointer-events: none; }
+    .btn.yellow { background: var(--yellow); color: var(--ink); }
+    .btn.ghost { background: var(--surface2); color: var(--text); }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .menu-btn { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--surface2); font-size: 15px; }
+    .link { background: none; color: var(--muted); font-size: 14px; padding: 10px 0; }
+
+    /* setup */
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 14px; border-radius: 999px; background: var(--surface2); font-size: 15px; }
+    .chip button { width: 30px; height: 30px; border-radius: 50%; background: transparent; color: var(--muted); font-size: 18px; }
+    .add { display: flex; gap: 8px; }
+    .add input { flex: 1; min-width: 0; height: 48px; border-radius: 14px; border: 1.5px solid var(--edge); background: rgba(0, 0, 0, .2); color: var(--text); font: inherit; font-size: 16px; padding: 0 14px; }
+    .add input:focus { outline: none; border-color: var(--yellow); }
+    .add button { width: 48px; height: 48px; border-radius: 14px; background: var(--yellow); color: var(--ink); font-size: 24px; }
+    .stepper { display: flex; align-items: center; gap: 12px; }
+    .stepper button { width: 44px; height: 44px; border-radius: 12px; background: var(--surface2); font-size: 22px; }
+    .stepper button:disabled { opacity: .3; }
+    .stepper b { min-width: 28px; text-align: center; font-size: 20px; font-weight: 900; }
+    .packs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .packs button { min-height: 50px; border-radius: 14px; background: var(--surface2); border: 2px solid transparent; font-size: 15px; }
+    .packs button.spicy { color: var(--pink-text); }
+    .packs button.on { border-color: var(--yellow); color: var(--yellow); background: rgba(230, 184, 92, .12); }
+    .error { color: var(--pink-text); font-size: 14px; min-height: 18px; text-align: center; }
+
+    /* question */
+    .progress { height: 6px; border-radius: 3px; background: var(--surface2); overflow: hidden; }
+    .progress i { display: block; height: 100%; background: var(--yellow); transition: width .3s; }
+    .card { padding: 30px 24px; border-radius: 28px; background: var(--surface); border: 2px solid var(--yellow); gap: 18px; }
+    .q { font-size: clamp(28px, 9vw, 38px); }
+    .tip { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: rgba(0, 0, 0, .25); font-size: 14px; line-height: 1.4; }
+    .tip span { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--yellow); color: var(--ink); font-family: "Bagel Fat One", sans-serif; font-size: 20px; }
+    .btn-row.wide { grid-template-columns: 1fr 2fr; }
+
+    /* vote */
+    .mini { padding: 14px 16px; border-radius: 18px; background: var(--surface); border: 1.5px solid var(--edge); }
+    .tally { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-radius: 14px; background: rgba(0, 0, 0, .25); font-size: 15px; }
+    .tally b { font-size: 18px; }
+    .tally.full b { color: var(--yellow); }
+    .votes { display: flex; flex-direction: column; gap: 8px; }
+    .vrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 54px; padding: 0 8px 0 16px; border-radius: 16px; background: var(--surface); border: 2px solid transparent; font-size: 17px; }
+    .vrow.lead { border-color: var(--yellow); background: rgba(230, 184, 92, .12); }
+    .vrow.lead b { color: var(--yellow); }
+    .vrow .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .vrow .stepper button { width: 40px; height: 40px; font-size: 20px; }
+
+    /* result + final */
+    .bars { display: flex; flex-direction: column; gap: 10px; }
+    .bar { display: grid; grid-template-columns: minmax(0, 90px) 1fr 22px; align-items: center; gap: 10px; font-size: 15px; }
+    .bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar .track { height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+    .bar .fill { height: 100%; border-radius: 6px; background: var(--muted); }
+    .bar.top .fill { background: var(--yellow); }
+    .champ { padding: 20px; border-radius: 24px; background: rgba(230, 184, 92, .12); border: 2px solid var(--yellow); gap: 6px; }
+    .rank { display: flex; flex-direction: column; gap: 8px; }
+    .rank div { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 16px; background: var(--surface); }
+    .rank b { width: 22px; color: var(--muted); }
+    .rank .n { flex: 1; }
+    .rank .t { font-size: 14px; color: var(--muted); }
+
+    /* menu */
+    .modal { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(5, 3, 10, .7); }
+    .modal[hidden] { display: none; }
+    .modal-box { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; padding: 22px 18px calc(env(safe-area-inset-bottom) + 18px); border-radius: 26px; background: #1d1428; border: 1.5px solid var(--edge); animation: inn .25s ease both; }
+
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+<main>
+
+  <!-- ============ 1. SETUP ============ -->
+  <section class="screen active" id="s-setup">
+    <div class="topbar"><a class="back" href="index.html">‹ Game Night</a></div>
+    <div>
+      <p class="label">Who's it gonna be?</p>
+      <h1 class="big" style="font-size:42px;color:var(--yellow);margin-top:4px">Most Likely To</h1>
+    </div>
+    <div class="panel">
+      <p class="label" id="player-count">Players</p>
+      <div class="chips" id="chips"></div>
+      <form class="add" id="add-form">
+        <input id="name-input" maxlength="14" placeholder="Add a name…" aria-label="Player name" autocomplete="off" />
+        <button type="submit" aria-label="Add player">+</button>
+      </form>
+    </div>
+    <div class="panel">
+      <p class="label">Question pack</p>
+      <div class="packs" id="packs"></div>
+    </div>
+    <div class="panel">
+      <div class="row">
+        <div>Questions<small>How long the game lasts</small></div>
+        <div class="stepper">
+          <button type="button" id="q-minus" aria-label="Fewer questions">−</button>
+          <b id="q-val">10</b>
+          <button type="button" id="q-plus" aria-label="More questions">+</button>
+        </div>
+      </div>
+    </div>
+    <p class="error" id="setup-error" role="alert"></p>
+    <button class="btn yellow" id="start">Start game</button>
+  </section>
+
+  <!-- ============ 2. QUESTION ============ -->
+  <section class="screen" id="s-question">
+    <div class="topbar">
+      <button type="button" class="menu-btn" data-menu aria-label="Open game menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+      <p class="muted" id="q-count" style="font-size:14px">Question 1 of 10</p>
+    </div>
+    <div class="progress"><i id="q-bar" style="width:10%"></i></div>
+    <div class="card center grow">
+      <span class="pill" id="pack-pill">Funny</span>
+      <p class="muted" style="font-size:18px">Who is most likely to…</p>
+      <h1 class="big q" id="question">…</h1>
+    </div>
+    <div class="tip"><span>3</span><p>Count down from 3, then everyone points at someone at the same time.</p></div>
+    <div class="btn-row wide">
+      <button class="btn ghost" id="skip" style="font-size:17px">Skip</button>
+      <button class="btn yellow" id="to-vote">Count votes</button>
+    </div>
+  </section>
+
+  <!-- ============ 3. VOTE ============ -->
+  <section class="screen" id="s-vote">
+    <div class="topbar">
+      <button type="button" class="menu-btn" data-menu aria-label="Open game menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+      <button type="button" class="link" id="clear-votes">Reset votes</button>
+    </div>
+    <div class="mini">
+      <p class="muted" style="font-size:13px">Who is most likely to…</p>
+      <p id="vote-q" style="font-size:19px;font-weight:900;margin-top:4px"></p>
+    </div>
+    <div class="tally" id="tally"><span>Who did people point at?</span><b id="tally-num">0 / 0</b></div>
+    <div class="votes" id="votes"></div>
+    <div class="grow"></div>
+    <button class="btn yellow" id="reveal" disabled>Show the result</button>
+  </section>
+
+  <!-- ============ 4. RESULT ============ -->
+  <section class="screen" id="s-result">
+    <div class="topbar">
+      <button type="button" class="menu-btn" data-menu aria-label="Open game menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+      <p class="muted" id="r-count" style="font-size:14px"></p>
+    </div>
+    <div class="grow center" style="gap:10px">
+      <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="#e6b85c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8z"/></svg>
+      <p class="muted" id="r-intro">The group has spoken</p>
+      <h1 class="big" id="r-name" style="font-size:clamp(44px,16vw,72px);color:var(--yellow)">Name</h1>
+      <p id="r-text" style="font-size:17px;line-height:1.4;max-width:290px"></p>
+      <span class="pill" id="r-votes"></span>
+    </div>
+    <div class="panel">
+      <p class="label">All votes</p>
+      <div class="bars" id="bars"></div>
+    </div>
+    <button class="btn yellow" id="next-q">Next question</button>
+  </section>
+
+  <!-- ============ 5. FINAL ============ -->
+  <section class="screen" id="s-final">
+    <div class="topbar">
+      <button type="button" class="menu-btn" data-menu aria-label="Open game menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+      <p class="muted" id="f-info" style="font-size:14px">Game over</p>
+    </div>
+    <h1 class="big" style="font-size:40px;color:var(--yellow);text-align:center">The verdict</h1>
+    <div class="champ center">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#e6b85c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8z"/></svg>
+      <p class="big" id="f-name" style="font-size:clamp(32px,11vw,40px)">Name</p>
+      <p id="f-times" style="font-size:15px;color:var(--yellow)"></p>
+      <p class="muted" id="f-list" style="font-size:14px;line-height:1.4;margin-top:4px"></p>
+    </div>
+    <div class="rank" id="rank"></div>
+    <div class="grow"></div>
+    <div class="btn-row">
+      <button class="btn ghost" id="to-setup">Settings</button>
+      <button class="btn yellow" id="again">Play again</button>
+    </div>
+  </section>
+
+</main>
+
+<!-- ============ IN-GAME MENU ============ -->
+<div class="modal" id="menu" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+    <p class="big" id="menu-title" style="font-size:28px;text-align:center;margin-bottom:6px">Game menu</p>
+    <button class="btn yellow" id="m-continue">Continue game</button>
+    <button class="btn ghost" id="m-restart">Restart game</button>
+    <button class="btn ghost" id="m-setup">Most Likely To menu</button>
+    <a class="btn ghost" href="index.html">Game Night menu</a>
+  </div>
+</div>
+
+<script src="mlt-questions.js"></script>
+<script>
+/* ================================================================
+   MOST LIKELY TO – game logic
+   ================================================================ */
+const $ = (id) => document.getElementById(id);
+const SAVE_KEY = "gn_mlt";
+const PLAYERS_KEY = "gn_players";   // shared player list for all Game Night games
+
+let settings = { players: [], pack: "Funny", count: 10 };
+let used = {};
+try {
+  const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}");
+  if (s.settings) settings = { ...settings, ...s.settings };
+  if (s.used) used = s.used;
+  if (!settings.players.length) {
+    const shared = JSON.parse(localStorage.getItem(PLAYERS_KEY) || "null");
+    const imp = JSON.parse(localStorage.getItem("gn_imposter") || "{}");
+    settings.players = shared || imp.settings?.players || [];
+  }
+} catch {}
+if (!MLT_PACKS[settings.pack]) settings.pack = "Funny";
+function save() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ settings, used }));
+    localStorage.setItem(PLAYERS_KEY, JSON.stringify(settings.players));
+  } catch {}
+}
+
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const nameList = (a) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " & " + a[a.length - 1];
+function show(id) { document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id)); window.scrollTo(0, 0); }
+function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch {} }
+const COUNTS = [5, 10, 15, 20, 30];
+
+/* ================= SETUP ================= */
+function renderSetup() {
+  $("player-count").textContent = `Players (${settings.players.length})`;
+  $("chips").innerHTML = settings.players.map((p, i) =>
+    `<span class="chip">${esc(p)}<button type="button" data-del="${i}" aria-label="Remove ${esc(p)}">×</button></span>`).join("");
+  $("packs").innerHTML = Object.keys(MLT_PACKS).map((k) =>
+    `<button type="button" data-pack="${esc(k)}" class="${k === settings.pack ? "on" : ""} ${k.includes("18") ? "spicy" : ""}">${esc(k)}</button>`).join("");
+  $("q-val").textContent = settings.count;
+  save();
+}
+$("add-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("name-input").value.trim();
+  if (!name) return;
+  if (settings.players.some((p) => p.toLowerCase() === name.toLowerCase())) { $("setup-error").textContent = "That name is already in the game."; return; }
+  settings.players.push(name);
+  $("name-input").value = ""; $("setup-error").textContent = "";
+  renderSetup(); $("name-input").focus();
+});
+$("chips").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-del]"); if (!b) return;
+  settings.players.splice(+b.dataset.del, 1); renderSetup();
+});
+$("packs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pack]"); if (!b) return;
+  settings.pack = b.dataset.pack; renderSetup();
+});
+$("q-minus").onclick = () => { const i = COUNTS.indexOf(settings.count); settings.count = COUNTS[Math.max(0, (i < 0 ? 1 : i) - 1)]; renderSetup(); };
+$("q-plus").onclick = () => { const i = COUNTS.indexOf(settings.count); settings.count = COUNTS[Math.min(COUNTS.length - 1, (i < 0 ? 1 : i) + 1)]; renderSetup(); };
+
+/* ================= GAME ================= */
+let game = null;
+
+function startGame() {
+  if (settings.players.length < 3) { $("setup-error").textContent = "You need at least 3 players."; show("s-setup"); return; }
+  $("setup-error").textContent = "";
+  game = {
+    n: 0,
+    question: "",
+    votes: {},
+    picked: Object.fromEntries(settings.players.map((p) => [p, 0])),   // times each player won
+    won: Object.fromEntries(settings.players.map((p) => [p, []])),     // the questions they won
+  };
+  nextQuestion();
+}
+$("start").onclick = startGame;
+
+function drawQuestion() {
+  const list = MLT_PACKS[settings.pack];
+  let u = used[settings.pack] || [];
+  let fresh = list.filter((q) => !u.includes(q));
+  if (!fresh.length) { u = []; fresh = list; }   // all used: start the pack over
+  const q = fresh[Math.floor(Math.random() * fresh.length)];
+  used[settings.pack] = [...u, q];
+  save();
+  return q;
+}
+
+function nextQuestion() {
+  if (game.n >= settings.count) return showFinal();
+  game.n++;
+  game.question = drawQuestion();
+  game.votes = Object.fromEntries(settings.players.map((p) => [p, 0]));
+  $("q-count").textContent = `Question ${game.n} of ${settings.count}`;
+  $("q-bar").style.width = `${(game.n / settings.count) * 100}%`;
+  $("pack-pill").textContent = settings.pack;
+  $("question").textContent = game.question + "?";
+  show("s-question");
+}
+$("skip").onclick = () => { game.question = drawQuestion(); $("question").textContent = game.question + "?"; };
+$("to-vote").onclick = () => { $("vote-q").textContent = game.question + "?"; renderVotes(); show("s-vote"); };
+
+/* ================= VOTE ================= */
+const totalVotes = () => Object.values(game.votes).reduce((a, b) => a + b, 0);
+function renderVotes() {
+  const n = settings.players.length, total = totalVotes();
+  const max = Math.max(...Object.values(game.votes));
+  $("votes").innerHTML = settings.players.map((p) => {
+    const v = game.votes[p];
+    return `<div class="vrow ${max > 0 && v === max ? "lead" : ""}">
+      <span class="name">${esc(p)}</span>
+      <div class="stepper">
+        <button type="button" data-minus="${esc(p)}" aria-label="Remove a vote from ${esc(p)}" ${v === 0 ? "disabled" : ""}>−</button>
+        <b aria-live="polite">${v}</b>
+        <button type="button" data-plus="${esc(p)}" aria-label="Add a vote for ${esc(p)}" ${total >= n ? "disabled" : ""}>+</button>
+      </div>
+    </div>`;
+  }).join("");
+  $("tally-num").textContent = `${total} / ${n}`;
+  $("tally").classList.toggle("full", total === n);
+  $("reveal").disabled = total !== n;
+  $("reveal").textContent = total === n ? "Show the result" : `${plural(n - total, "vote")} left`;
+}
+$("votes").addEventListener("click", (e) => {
+  const plus = e.target.closest("[data-plus]"), minus = e.target.closest("[data-minus]");
+  if (plus && totalVotes() < settings.players.length) game.votes[plus.dataset.plus]++;
+  else if (minus && game.votes[minus.dataset.minus] > 0) game.votes[minus.dataset.minus]--;
+  else return;
+  buzz(10); renderVotes();
+});
+$("clear-votes").onclick = () => { Object.keys(game.votes).forEach((k) => (game.votes[k] = 0)); renderVotes(); };
+
+/* ================= RESULT ================= */
+$("reveal").onclick = () => {
+  if (totalVotes() !== settings.players.length) return;
+  const max = Math.max(...Object.values(game.votes));
+  const top = settings.players.filter((p) => game.votes[p] === max);
+  top.forEach((p) => { game.picked[p]++; game.won[p].push(game.question); });
+  buzz([60, 40, 60]);
+
+  $("r-count").textContent = `Question ${game.n} of ${settings.count}`;
+  $("r-intro").textContent = top.length > 1 ? "It's a tie!" : "The group has spoken";
+  $("r-name").textContent = nameList(top);
+  $("r-text").textContent = `${top.length > 1 ? "are" : "is"} most likely to ${game.question}`;
+  $("r-votes").textContent = top.length > 1 ? `${max} votes each` : `${max} of ${plural(settings.players.length, "vote")}`;
+  $("bars").innerHTML = settings.players
+    .filter((p) => game.votes[p] > 0)
+    .sort((a, b) => game.votes[b] - game.votes[a])
+    .map((p) => `<div class="bar ${game.votes[p] === max ? "top" : ""}"><span>${esc(p)}</span>
+      <div class="track"><div class="fill" style="width:${(game.votes[p] / max) * 100}%"></div></div><b>${game.votes[p]}</b></div>`).join("");
+  $("next-q").textContent = game.n >= settings.count ? "See the verdict" : "Next question";
+  show("s-result");
+};
+$("next-q").onclick = nextQuestion;
+
+/* ================= FINAL ================= */
+function showFinal() {
+  const order = settings.players.slice().sort((a, b) => game.picked[b] - game.picked[a]);
+  const best = game.picked[order[0]];
+  const champs = order.filter((p) => game.picked[p] === best && best > 0);
+  $("f-info").textContent = `Game over · ${plural(settings.count, "question")}`;
+  $("f-name").textContent = champs.length ? nameList(champs) : "Nobody";
+  $("f-times").textContent = champs.length ? `Picked ${plural(best, "time")}` : "";
+  const qs = champs.length === 1 ? game.won[champs[0]] : [];
+  $("f-list").textContent = qs.length
+    ? "Most likely to " + (qs.length > 2 ? qs.slice(0, 2).join(", ") + " and more" : qs.join(" and "))
+    : "";
+  // ranking under the winner (same score = same place)
+  let place = 0, last = null;
+  $("rank").innerHTML = order.filter((p) => !champs.includes(p)).map((p, i) => {
+    const t = game.picked[p];
+    if (t !== last) { place = champs.length + i + 1; last = t; }
+    return `<div><b>${t ? place : "–"}</b><span class="n">${esc(p)}</span><span class="t">${plural(t, "time")}</span></div>`;
+  }).join("");
+  show("s-final");
+}
+$("again").onclick = startGame;
+$("to-setup").onclick = () => { renderSetup(); show("s-setup"); };
+
+/* ================= IN-GAME MENU ================= */
+function openMenu() { $("menu").hidden = false; $("m-continue").focus(); }
+function closeMenu() { $("menu").hidden = true; }
+document.querySelectorAll("[data-menu]").forEach((b) => (b.onclick = openMenu));
+$("m-continue").onclick = closeMenu;
+$("menu").addEventListener("click", (e) => { if (e.target.id === "menu") closeMenu(); });
+$("m-restart").onclick = () => { closeMenu(); startGame(); };
+$("m-setup").onclick = () => { closeMenu(); renderSetup(); show("s-setup"); };
+
+renderSetup();
+</script>
+</body>
+</html>
