@@ -119,6 +119,11 @@
 
     footer { text-align: center; color: var(--muted); font-size: 13px; }
 
+    .me { display: flex; justify-content: space-between; align-items: center; min-height: 48px; margin-bottom: -18px; }
+    .me-btn { display: flex; align-items: center; gap: 8px; padding: 4px 14px 4px 4px; border-radius: 999px; background: rgba(255,255,255,.1); color: var(--text); text-decoration: none; font-size: 14px; }
+    .me-btn.new { padding: 0 16px; min-height: 44px; background: var(--yellow); color: #16101f; }
+    .me-btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
@@ -136,6 +141,10 @@
   </div>
 
   <main>
+    <div class="me" id="me">
+      <span id="me-hi" style="font-size:14px;color:var(--muted)"></span>
+      <a href="character.html" id="me-link" class="me-btn"><span id="me-av"></span><span id="me-label">Edit</span></a>
+    </div>
     <header>
       <div class="moon" aria-hidden="true">🌙</div>
       <h1 aria-label="Game Night">
@@ -228,6 +237,24 @@
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(() => {});
     }
+  </script>
+  <script src="avatar.js"></script>
+  <script>
+    // your character at the top of the menu
+    (function () {
+      const p = GNAvatar.load();
+      const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      if (p && p.name) {
+        document.getElementById("me-hi").innerHTML = "Hi, " + esc(p.name);
+        document.getElementById("me-av").innerHTML = GNAvatar.svg(p.avatar, 38, p.name + "'s character");
+        document.getElementById("me-link").setAttribute("aria-label", "Edit your character");
+      } else {
+        const l = document.getElementById("me-link");
+        l.classList.add("new");
+        document.getElementById("me-label").textContent = "Make your character";
+        document.getElementById("me-hi").textContent = "Welcome!";
+      }
+    })();
   </script>
 </body>
 </html>

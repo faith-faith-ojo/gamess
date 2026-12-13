@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#120b1f" />
+  <title>Your character · Game Night</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="favicon-64.png" type="image/png" sizes="64x64" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <style>
+    @font-face { font-family: "Bagel Fat One"; src: url(bagel-fat-one.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 800; src: url(nunito-800.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 900; src: url(nunito-900.woff2) format("woff2"); font-display: swap; }
+    :root { --text: #f4eefc; --muted: #b9adc9; --yellow: #e6b85c; --ink: #16101f; --edge: rgba(255,255,255,.14); }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: #120b1f; }
+    body { min-height: 100vh; font-family: "Nunito", system-ui, sans-serif; font-weight: 800; color: var(--text); background: linear-gradient(160deg, #120b1f, #3a1238) fixed; -webkit-tap-highlight-color: transparent; }
+    main { max-width: 460px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 14px) 22px calc(env(safe-area-inset-bottom) + 22px); display: flex; flex-direction: column; gap: 14px; }
+    button { font: inherit; color: inherit; border: none; cursor: pointer; background: none; }
+    .top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+    .top a { color: var(--muted); text-decoration: none; font-size: 15px; padding: 10px 0; }
+    .preview { align-self: center; position: relative; }
+    .preview svg { filter: drop-shadow(0 12px 24px rgba(0,0,0,.35)); }
+    .preview.pop svg { animation: pop .25s ease; }
+    @keyframes pop { 50% { transform: scale(1.06); } }
+    .name-row { display: flex; gap: 8px; }
+    .name-row input { flex: 1; min-width: 0; height: 50px; border-radius: 14px; border: 1.5px solid var(--edge); background: rgba(0,0,0,.2); color: var(--text); font: inherit; font-size: 18px; text-align: center; }
+    .name-row input:focus { outline: none; border-color: var(--yellow); }
+    .chip-btn { display: flex; align-items: center; gap: 6px; height: 50px; padding: 0 14px; border-radius: 14px; background: rgba(255,255,255,.12); font-size: 15px; }
+    .tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tabs button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--muted); font-size: 14px; }
+    .tabs button[aria-selected="true"] { background: var(--yellow); color: var(--ink); }
+    .panel { padding: 14px; border-radius: 20px; background: rgba(255,255,255,.07); border: 1.5px solid var(--edge); display: flex; flex-direction: column; gap: 12px; }
+    .label { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+    .opts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .opt { display: grid; place-items: center; aspect-ratio: 1; border-radius: 14px; border: 2px solid transparent; background: rgba(255,255,255,.07); font-size: 12px; color: var(--muted); }
+    .opt[aria-pressed="true"] { border-color: var(--yellow); background: rgba(230,184,92,.15); }
+    .opt svg { width: 82%; height: 82%; }
+    .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+    .sw { width: 40px; height: 40px; border-radius: 50%; border: 3px solid transparent; }
+    .sw[aria-pressed="true"] { border-color: var(--yellow); box-shadow: 0 0 0 2px #120b1f inset; }
+    .save { display: flex; align-items: center; justify-content: center; min-height: 58px; border-radius: 18px; background: var(--yellow); color: var(--ink); font-size: 19px; font-weight: 900; }
+    .save:active { transform: scale(.97); }
+    .grow { flex: 1; }
+    .hint { text-align: center; font-size: 13px; color: var(--muted); }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a href="index.html" id="back">‹ Back</a>
+    <span style="font-size:14px;color:var(--muted)">Your character</span>
+  </div>
+
+  <div class="preview" id="preview"></div>
+
+  <div class="name-row">
+    <input id="name" maxlength="14" placeholder="Your name" aria-label="Your name" autocomplete="off" />
+    <button type="button" class="chip-btn" id="random" aria-label="Random character">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/></svg>Random
+    </button>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div id="panels" style="display:flex;flex-direction:column;gap:12px"></div>
+
+  <div class="grow"></div>
+  <p class="hint" id="hint">Saved on this phone. Your friends will see it in online rooms.</p>
+  <button type="button" class="save" id="save">Save character</button>
+</main>
+
+<script src="avatar.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const A = window.GNAvatar;
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// tabs: each tab shows one or more part pickers
+const TABS = [
+  { id: "face",    label: "Face",    parts: [["eyes", "Eyes"], ["mouth", "Mouth"]] },
+  { id: "hair",    label: "Hair",    parts: [["hair", "Style"], ["hairColor", "Colour"]] },
+  { id: "skin",    label: "Skin",    parts: [["skin", "Skin tone"]] },
+  { id: "hats",    label: "Hats",    parts: [["hat", "Hats"]] },
+  { id: "glasses", label: "Glasses", parts: [["glasses", "Glasses"]] },
+  { id: "extras",  label: "Extras",  parts: [["ears", "Earrings & more"]] },
+  { id: "bg",      label: "Background", parts: [["bg", "Background"]] },
+];
+const SWATCH_PARTS = { skin: true, hairColor: true, bg: true };
+
+const saved = A.load();
+let me = saved ? { ...saved } : { name: "", avatar: A.random() };
+let tab = "face";
+
+// come back to where we came from (?back=paranoia.html)
+const back = new URLSearchParams(location.search).get("back");
+if (back && /^[a-z0-9-]+\.html$/i.test(back)) $("back").href = back;
+
+function renderPreview(pop) {
+  $("preview").innerHTML = A.svg(me.avatar, 170, (me.name || "Your") + " character");
+  if (pop) { const p = $("preview"); p.classList.remove("pop"); void p.offsetWidth; p.classList.add("pop"); }
+}
+
+function renderTabs() {
+  $("tabs").innerHTML = TABS.map((t) =>
+    `<button type="button" role="tab" aria-selected="${t.id === tab}" data-tab="${t.id}">${t.label}</button>`).join("");
+  const t = TABS.find((x) => x.id === tab);
+  $("panels").innerHTML = t.parts.map(([key, label]) => {
+    const list = A.PARTS[key];
+    const cur = me.avatar[key] || 0;
+    if (SWATCH_PARTS[key]) {
+      return `<div class="panel"><p class="label">${label}</p><div class="swatches">${list.map((c, i) =>
+        `<button type="button" class="sw" style="background:${c}" data-part="${key}" data-i="${i}" aria-pressed="${i === cur}" aria-label="${label} ${i + 1}"></button>`).join("")}</div></div>`;
+    }
+    return `<div class="panel"><p class="label">${label}</p><div class="opts">${list.map((o, i) => {
+      const look = { ...me.avatar, [key]: i, bg: -1 };
+      const inner = (o.name === "None" && key !== "hair") ? "None" : A.svg(look, 60);
+      return `<button type="button" class="opt" data-part="${key}" data-i="${i}" aria-pressed="${i === cur}" aria-label="${esc(o.name)}" title="${esc(o.name)}">${inner}</button>`;
+    }).join("")}</div></div>`;
+  }).join("");
+}
+
+$("tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tab]"); if (!b) return;
+  tab = b.dataset.tab; renderTabs();
+});
+$("panels").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-part]"); if (!b) return;
+  me.avatar[b.dataset.part] = +b.dataset.i;
+  renderPreview(true); renderTabs();
+});
+$("random").onclick = () => { me.avatar = A.random(); renderPreview(true); renderTabs(); };
+$("name").addEventListener("input", (e) => { me.name = e.target.value.trimStart(); $("hint").textContent = "Saved on this phone. Your friends will see it in online rooms."; $("hint").style.color = ""; });
+$("save").onclick = () => {
+  me.name = $("name").value.trim();
+  if (!me.name) { $("hint").textContent = "Type your name first 🙂"; $("hint").style.color = "#ff8aa6"; $("name").focus(); return; }
+  A.save(me);
+  // also put your name first in the shared player list, if it isn't there yet
+  try {
+    const list = JSON.parse(localStorage.getItem("gn_players") || "[]");
+    if (!list.some((p) => p.toLowerCase() === me.name.toLowerCase())) { list.unshift(me.name); localStorage.setItem("gn_players", JSON.stringify(list)); }
+  } catch {}
+  location.href = $("back").getAttribute("href");
+};
+
+$("name").value = me.name || "";
+renderPreview(false);
+renderTabs();
+</script>
+</body>
+</html>
