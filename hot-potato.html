@@ -148,12 +148,13 @@
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
 </head>
-<body>
+<body data-game="hot-potato">
 <main>
 
   <!-- ============ 1. SETUP ============ -->
   <section class="screen active" id="s-setup">
-    <div class="topbar"><a class="back" href="index.html">‹ Game Night</a></div>
+    <div class="topbar"><a class="back" href="index.html">‹ Game Night</a>
+      <button type="button" class="gn-rules-btn" data-rules><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6M9 11h6"/></svg>Rules</button></div>
     <div>
       <p class="label">Answer fast, pass faster</p>
       <h1 class="big" style="font-size:42px;color:var(--orange);margin-top:4px">Hot Potato</h1>
@@ -316,6 +317,7 @@
     <button class="btn yellow" id="m-continue">Continue game</button>
     <button class="btn ghost" id="m-restart">Restart game</button>
     <button class="btn ghost" id="m-setup">Hot Potato menu</button>
+    <button type="button" class="btn ghost" data-rules>Rules &amp; how to play</button>
     <a class="btn ghost" href="index.html">Game Night menu</a>
   </div>
 </div>
@@ -623,5 +625,6 @@ document.addEventListener("visibilitychange", () => {
 
 renderSetup();
 </script>
+<script src="rules.js"></script>
 </body>
 </html>

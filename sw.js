@@ -1,12 +1,12 @@
 // Offline support for the Game Night hub.
 // NETWORK FIRST: always get the newest files when online, use the cache only when offline.
 // Change CACHE to a new name after big updates (gn-v2, gn-v3, ...).
-const CACHE = "gn-v8";
+const CACHE = "gn-v9";
 const FILES = [
   "./", "index.html", "manifest.json",
   "icon-192.png", "icon-512.png", "apple-touch-icon.png", "favicon-64.png",
   "bagel-fat-one.woff2", "nunito-800.woff2", "nunito-900.woff2",
-  "imposter.html", "words.js", "truth-or-dare.html", "never-have-i-ever.html", "nhie-statements.js", "most-likely-to.html", "mlt-questions.js", "hot-potato.html", "hp-categories.js", "paranoia.html", "paranoia-questions.js",
+  "imposter.html", "words.js", "truth-or-dare.html", "never-have-i-ever.html", "nhie-statements.js", "most-likely-to.html", "mlt-questions.js", "hot-potato.html", "hp-categories.js", "paranoia.html", "paranoia-questions.js", "rules.js",
 ];
 
 self.addEventListener("install", (e) => {

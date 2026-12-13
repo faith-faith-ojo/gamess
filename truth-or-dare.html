@@ -12,6 +12,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <style>
     @font-face { font-family: "Nunito"; font-weight: 800; src: url(nunito-800.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 900; src: url(nunito-900.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Bagel Fat One"; src: url(bagel-fat-one.woff2) format("woff2"); font-display: swap; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; background: #120b1f; overflow: hidden; }
     body { display: flex; flex-direction: column; font-family: "Nunito", system-ui, sans-serif; font-weight: 800; color: #f4eefc; }
@@ -35,10 +37,11 @@
     .loading { position: absolute; inset: 60px 0 0; display: grid; place-items: center; color: #b9adc9; pointer-events: none; }
   </style>
 </head>
-<body>
+<body data-game="truth-or-dare">
   <nav class="bar">
     <a href="index.html">‹ Game Night</a>
-    <span>Truth or Dare</span>
+    <span style="flex:1">Truth or Dare</span>
+    <button type="button" class="gn-rules-btn" style="min-height:40px;font-size:14px" data-rules><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6M9 11h6"/></svg>Rules</button>
   </nav>
   <p class="loading" id="loading">Loading…</p>
   <!--
@@ -51,5 +54,6 @@
     title="Truth or Dare"
     allow="autoplay; clipboard-write; web-share"
     onload="document.getElementById('loading').remove()"></iframe>
+<script src="rules.js"></script>
 </body>
 </html>
