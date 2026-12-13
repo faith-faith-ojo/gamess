@@ -172,16 +172,22 @@ const RULES = {
     ],
     online: {
       how: [
-        "Each round, one player gets a secret question on their phone. Only they see it.",
-        "SOLO: they say a name out loud. SHOW IT: the question goes to the next player's phone, and they say the name.",
-        "The named person flips the coin on their phone.",
+        "Each turn, one player gets a secret question on their phone. Only they see it.",
+        "SOLO: they tap the name of who it's about (and say it out loud). SHOW IT: the question also goes to the next player, and THEY pick the name.",
+        "Everyone's phone shows the name that was picked. That person flips the coin on their phone.",
         "Heads: the question shows on every phone. Tails: it stays secret forever.",
+        "The host taps Next turn and the next player gets a question.",
       ],
       rules: [
         "Answer honestly, and only with the name of someone playing.",
         "Don't show your screen. Don't screenshot.",
-        "Spicy is flirty. Adult 25+ only unlocks when everyone is 25+ and okay with it.",
+        "Each player has a few skips (the host sets how many) to refuse a question.",
+        "Spicy is flirty. Adult 25+ only unlocks when everyone is 25+ and okay with it. Everyone confirms it on their own phone.",
         "What happens in Paranoia stays in Paranoia.",
+      ],
+      punish: [
+        "Refuse to answer with no skips left → take a dare from the group or a drink, your choice.",
+        "Got named but don't want to flip? Too bad, you flip anyway.",
       ],
     },
   },
