@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#120b1f" />
+  <title>Hot Potato · Game Night</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="favicon-64.png" type="image/png" sizes="64x64" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <style>
+    @font-face { font-family: "Bagel Fat One"; src: url(bagel-fat-one.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 800; src: url(nunito-800.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 900; src: url(nunito-900.woff2) format("woff2"); font-display: swap; }
+
+    :root {
+      --bg1: #120b1f; --bg2: #3a1238;
+      --text: #f4eefc; --muted: #b9adc9;
+      --surface: rgba(255, 255, 255, .07); --surface2: rgba(255, 255, 255, .12);
+      --edge: rgba(255, 255, 255, .14);
+      --yellow: #e6b85c; --pink: #ff4f7b; --pink-text: #ff8aa6; --ink: #16101f;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: #120b1f; }
+    html, body { min-height: 100%; }
+    body {
+      font-family: "Nunito", system-ui, sans-serif; font-weight: 800; color: var(--text);
+      background: linear-gradient(160deg, var(--bg1), var(--bg2)); background-attachment: fixed;
+      -webkit-tap-highlight-color: transparent;
+    }
+    main {
+      max-width: 460px; min-height: 100vh; min-height: 100dvh; margin: 0 auto;
+      padding: calc(env(safe-area-inset-top) + 18px) 22px calc(env(safe-area-inset-bottom) + 24px);
+      display: flex; flex-direction: column;
+    }
+    .screen { display: none; flex: 1; flex-direction: column; gap: 16px; }
+    .screen.active { display: flex; animation: inn .35s ease both; }
+    @keyframes inn { from { opacity: 0; transform: translateY(14px); } }
+
+    .big { font-family: "Bagel Fat One", "Arial Black", sans-serif; font-weight: 400; line-height: 1.05; }
+    .label { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+    .muted { color: var(--muted); }
+    .grow { flex: 1; }
+    .center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; min-height: 44px; gap: 10px; }
+    .back { color: var(--muted); text-decoration: none; font-size: 15px; padding: 10px 0; }
+    .panel { background: var(--surface); border: 1.5px solid var(--edge); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .row small { display: block; font-size: 13px; color: var(--muted); font-weight: 800; }
+    .pill { align-self: center; padding: 5px 12px; border-radius: 999px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; background: rgba(230, 184, 92, .18); color: var(--yellow); }
+
+    button, .btn { font: inherit; color: inherit; border: none; cursor: pointer; }
+    .btn { display: flex; align-items: center; justify-content: center; min-height: 58px; padding: 0 18px; border-radius: 18px; font-size: 19px; font-weight: 900; text-decoration: none; transition: transform .1s; }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .35; pointer-events: none; }
+    .btn.yellow { background: var(--yellow); color: var(--ink); }
+    .btn.ghost { background: var(--surface2); color: var(--text); }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .menu-btn { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--surface2); font-size: 15px; }
+    .link { background: none; color: var(--muted); font-size: 14px; padding: 10px 0; }
+
+    :root { --orange: #ff8a3d; }
+
+    /* setup */
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 14px; border-radius: 999px; background: var(--surface2); font-size: 15px; }
+    .chip button { width: 30px; height: 30px; border-radius: 50%; background: transparent; color: var(--muted); font-size: 18px; }
+    .add { display: flex; gap: 8px; }
+    .add input { flex: 1; min-width: 0; height: 48px; border-radius: 14px; border: 1.5px solid var(--edge); background: rgba(0, 0, 0, .2); color: var(--text); font: inherit; font-size: 16px; padding: 0 14px; }
+    .add input:focus { outline: none; border-color: var(--yellow); }
+    .add button { width: 48px; height: 48px; border-radius: 14px; background: var(--yellow); color: var(--ink); font-size: 24px; }
+    .cats { display: flex; flex-wrap: wrap; gap: 6px; max-height: 196px; overflow-y: auto; }
+    .cats button { padding: 8px 12px; border-radius: 999px; background: rgba(255, 255, 255, .08); color: var(--muted); font-size: 13px; text-decoration: line-through; }
+    .cats button.on { background: rgba(230, 184, 92, .15); color: var(--yellow); text-decoration: none; }
+    .cats button.spicy.on { background: rgba(255, 79, 123, .15); color: var(--pink-text); }
+    .opts { display: grid; gap: 8px; }
+    .opts.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .opts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .opts button { min-height: 54px; border-radius: 12px; background: var(--surface2); border: 2px solid transparent; font-size: 14px; line-height: 1.2; }
+    .opts button small { display: block; font-size: 12px; color: var(--muted); font-weight: 800; }
+    .opts button.on { border-color: var(--yellow); background: rgba(230, 184, 92, .12); color: var(--yellow); }
+    .opts button.on small { color: var(--yellow); }
+    .switch { position: relative; width: 52px; height: 32px; flex: none; }
+    .switch input { position: absolute; opacity: 0; inset: 0; cursor: pointer; margin: 0; }
+    .switch i { position: absolute; inset: 0; border-radius: 999px; background: var(--surface2); transition: .2s; pointer-events: none; }
+    .switch i::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--text); transition: .2s; }
+    .switch input:checked + i { background: var(--pink); }
+    .switch input:checked + i::after { left: 24px; }
+    .switch input:focus-visible + i { outline: 3px solid var(--yellow); outline-offset: 2px; }
+    .stepper { display: flex; align-items: center; gap: 12px; }
+    .stepper button { width: 44px; height: 44px; border-radius: 12px; background: var(--surface2); font-size: 22px; }
+    .stepper b { min-width: 28px; text-align: center; font-size: 20px; font-weight: 900; }
+    .error { color: var(--pink-text); font-size: 14px; min-height: 18px; text-align: center; }
+    .btn.orange { background: var(--orange); color: var(--ink); }
+
+    /* category */
+    .card { padding: 30px 24px; border-radius: 28px; background: var(--surface); border: 2px solid var(--orange); gap: 16px; }
+    .tip { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: rgba(0, 0, 0, .25); font-size: 14px; line-height: 1.4; }
+    .btn-row.wide { grid-template-columns: 1fr 2fr; }
+
+    /* bomb */
+    body.hot { background: radial-gradient(circle at 50% 45%, #4a1530 0%, #120b1f 70%) fixed; }
+    .tap {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+      border-radius: 32px; background: transparent; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    }
+    .tap:active .bomb { transform: scale(.94); }
+    .bomb { width: min(62vw, 240px); height: auto; animation: pulse var(--beat, 1s) ease-in-out infinite; transition: transform .08s; }
+    @keyframes pulse { 50% { transform: scale(1.06); filter: drop-shadow(0 0 18px rgba(255, 79, 123, .55)); } }
+    .spark { animation: flick .25s steps(2) infinite; transform-origin: 184px 11px; }
+    @keyframes flick { 50% { transform: scale(1.35); } }
+    .passes { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-radius: 16px; background: rgba(0, 0, 0, .3); font-size: 15px; }
+    .passes b { font-size: 20px; color: var(--yellow); }
+    .tap-flash { animation: tflash .18s ease; }
+    @keyframes tflash { from { background: rgba(255, 138, 61, .18); } }
+
+    /* boom */
+    body.boom { background: radial-gradient(circle at 50% 22%, #b0243f 0%, #5a1230 40%, #120b1f 85%) fixed; }
+    .flash { position: fixed; inset: 0; background: #fff; pointer-events: none; z-index: 5; animation: fl .5s ease forwards; }
+    @keyframes fl { from { opacity: .9; } to { opacity: 0; } }
+    .shake { animation: shake .45s ease; }
+    @keyframes shake { 20% { transform: translate(-8px, 4px); } 40% { transform: translate(7px, -5px); } 60% { transform: translate(-5px, 3px); } 80% { transform: translate(3px, -2px); } }
+    .who { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .who button { min-height: 54px; border-radius: 16px; background: rgba(255, 255, 255, .1); border: 2px solid transparent; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 10px; }
+    .who button.on { border-color: var(--yellow); background: rgba(230, 184, 92, .2); color: var(--yellow); }
+    .penalty { padding: 14px 16px; border-radius: 18px; background: rgba(0, 0, 0, .35); border: 1.5px solid var(--edge); gap: 6px; display: flex; flex-direction: column; }
+
+    /* final */
+    .champ { padding: 20px; border-radius: 24px; background: rgba(230, 184, 92, .12); border: 2px solid var(--yellow); gap: 6px; }
+    .worst { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 20px; background: rgba(255, 79, 123, .1); border: 1.5px solid rgba(255, 79, 123, .4); }
+    .bars { display: flex; flex-direction: column; gap: 10px; }
+    .bar { display: grid; grid-template-columns: minmax(0, 80px) 1fr 34px; align-items: center; gap: 10px; font-size: 15px; }
+    .bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar .track { height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+    .bar .fill { height: 100%; border-radius: 6px; background: var(--orange); }
+    .bar.top .fill { background: var(--pink); }
+    .bar b { text-align: right; }
+
+    /* menu */
+    .modal { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(5, 3, 10, .7); }
+    .modal[hidden] { display: none; }
+    .modal-box { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; padding: 22px 18px calc(env(safe-area-inset-bottom) + 18px); border-radius: 26px; background: #1d1428; border: 1.5px solid var(--edge); animation: inn .25s ease both; }
+    .paused { align-self: center; display: none; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; background: rgba(230, 184, 92, .18); color: var(--yellow); font-size: 15px; }
+    .paused.show { display: flex; }
+
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+<main>
+
+  <!-- ============ 1. SETUP ============ -->
+  <section class="screen active" id="s-setup">
+    <div class="topbar"><a class="back" href="index.html">‹ Game Night</a></div>
+    <div>
+      <p class="label">Answer fast, pass faster</p>
+      <h1 class="big" style="font-size:42px;color:var(--orange);margin-top:4px">Hot Potato</h1>
+    </div>
+
+    <div class="panel">
+      <p class="label" id="player-count">Players</p>
+      <div class="chips" id="chips"></div>
+      <form class="add" id="add-form">
+        <input id="name-input" maxlength="14" placeholder="Add a name…" aria-label="Player name" autocomplete="off" />
+        <button type="submit" aria-label="Add player">+</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <div class="row">
+        <p class="label">Categories</p>
+        <div style="display:flex;gap:12px;align-items:center">
+          <span id="cat-count" style="font-size:13px;color:var(--yellow)"></span>
+          <button type="button" class="link" id="cat-all" style="padding:6px 0">All</button>
+          <button type="button" class="link" id="cat-none" style="padding:6px 0">None</button>
+        </div>
+      </div>
+      <p class="muted" style="font-size:13px;margin-top:-6px">Tap to turn a category on or off.</p>
+      <div class="cats" id="cats"></div>
+      <div class="row">
+        <span style="font-size:15px;color:var(--pink-text)">Spicy 18+ categories</span>
+        <label class="switch"><input type="checkbox" id="spicy" aria-label="Spicy 18+ categories" /><i></i></label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <p class="label">Bomb timer</p>
+      <div class="opts three" id="timer-opts">
+        <button type="button" data-timer="short">Short<small>10–30s</small></button>
+        <button type="button" data-timer="normal">Normal<small>15–45s</small></button>
+        <button type="button" data-timer="long">Long<small>20–60s</small></button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <p class="label">Game type</p>
+      <div class="opts two" id="mode-opts">
+        <button type="button" data-mode="points">Points<small id="rounds-label">10 rounds</small></button>
+        <button type="button" data-mode="elim">Elimination<small>last one wins</small></button>
+      </div>
+      <div class="row" id="rounds-row">
+        <div>Rounds<small>For the points game</small></div>
+        <div class="stepper">
+          <button type="button" id="r-minus" aria-label="Fewer rounds">−</button>
+          <b id="r-val">10</b>
+          <button type="button" id="r-plus" aria-label="More rounds">+</button>
+        </div>
+      </div>
+      <div class="row">
+        <div>Penalties<small>A small dare for whoever explodes</small></div>
+        <label class="switch"><input type="checkbox" id="penalties" aria-label="Penalties" /><i></i></label>
+      </div>
+    </div>
+
+    <p class="error" id="setup-error" role="alert"></p>
+    <button class="btn orange" id="start">Start game</button>
+  </section>
+
+  <!-- ============ 2. CATEGORY ============ -->
+  <section class="screen" id="s-cat">
+    <div class="topbar">
+      <button type="button" class="menu-btn" data-menu aria-label="Open game menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+      <p class="muted" id="cat-round" style="font-size:14px">Round 1</p>
+    </div>
+    <div class="card center grow">
+      <p class="label">Name a…</p>
+      <h1 class="big" id="cat-name" style="font-size:clamp(34px,12vw,48px);color:var(--orange)">Category</h1>
+      <p class="muted" style="font-size:15px;line-height:1.45;max-width:260px">Say one, tap the screen, pass the phone. No repeats!</p>
+    </div>
+    <div class="tip"><p id="starter-text">Someone starts.</p></div>
+    <div class="btn-row wide">
+      <button class="btn ghost" id="skip" style="font-size:17px">Skip</button>
+      <button class="btn orange" id="light">Light the fuse</button>
+    </div>
+  </section>
+
+  <!-- ============ 3. BOMB ============ -->
+  <section class="screen" id="s-bomb">
+    <div class="topbar">
+      <button type="button" class="menu-btn" data-menu aria-label="Pause and open game menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+      <span class="pill" id="bomb-cat" style="background:rgba(255,138,61,.18);color:var(--orange);font-size:14px;letter-spacing:0;text-transform:none">Category</span>
+    </div>
+    <button type="button" class="tap" id="tap" aria-label="Tap and pass the phone">
+      <svg class="bomb" viewBox="0 0 200 200" aria-hidden="true">
+        <circle cx="92" cy="118" r="70" fill="#1c1426" stroke="#ff8a3d" stroke-width="5"/>
+        <circle cx="70" cy="96" r="16" fill="rgba(255,255,255,.12)"/>
+        <rect x="128" y="40" width="34" height="28" rx="6" transform="rotate(35 145 54)" fill="#2a1f36" stroke="#ff8a3d" stroke-width="5"/>
+        <path d="M156 36 C 166 22, 178 26, 182 14" fill="none" stroke="#e6b85c" stroke-width="5" stroke-linecap="round"/>
+        <g class="spark"><circle cx="184" cy="11" r="9" fill="#ff4f7b"/><circle cx="184" cy="11" r="4" fill="#e6b85c"/></g>
+      </svg>
+      <span class="big" style="font-size:46px;color:var(--orange)">TAP &amp; PASS</span>
+      <span class="muted" id="tap-hint" style="font-size:15px;max-width:280px;text-align:center">Say one, tap anywhere, hand it on</span>
+    </button>
+    <div class="passes"><span>Passes this round</span><b id="pass-count">0</b></div>
+  </section>
+
+  <!-- ============ 4. BOOM ============ -->
+  <section class="screen" id="s-boom">
+    <div class="topbar">
+      <button type="button" class="menu-btn" data-menu aria-label="Open game menu" style="background:rgba(255,255,255,.14)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+      <p id="boom-info" style="font-size:14px;color:#f0c9d3"></p>
+    </div>
+    <div class="center" style="gap:4px;padding:10px 0 4px">
+      <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#e6b85c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l1.8 5.2L19 5l-2.2 5.1L22 12l-5.2 1.8L19 19l-5.2-2.2L12 22l-1.8-5.2L5 19l2.2-5.2L2 12l5.2-1.9L5 5l5.2 2.2z"/></svg>
+      <h1 class="big" style="font-size:80px;color:#fff">BOOM!</h1>
+      <p style="font-size:17px;margin-top:4px">Who was holding it?</p>
+    </div>
+    <div class="who" id="who"></div>
+    <div class="penalty" id="penalty" hidden>
+      <p class="label" style="color:var(--yellow)">Penalty</p>
+      <p id="penalty-text" style="font-size:16px;line-height:1.4"></p>
+    </div>
+    <div class="grow"></div>
+    <button class="btn yellow" id="confirm" disabled>Tap who had it</button>
+  </section>
+
+  <!-- ============ 5. FINAL ============ -->
+  <section class="screen" id="s-final">
+    <div class="topbar">
+      <button type="button" class="menu-btn" data-menu aria-label="Open game menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+      <p class="muted" id="f-info" style="font-size:14px">Game over</p>
+    </div>
+    <div class="champ center">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#e6b85c" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-3 0-5 1-5 1v1a5 5 0 0 0 10 0V4s-2-1-5-1z"/><path d="M7 5H4v1a3 3 0 0 0 3 3M17 5h3v1a3 3 0 0 1-3 3"/><path d="M12 10v5M8 21h8M9 15h6v6H9z"/></svg>
+      <p class="label" id="f-title" style="color:var(--yellow)">Coolest under pressure</p>
+      <p class="big" id="f-name" style="font-size:clamp(36px,13vw,52px)">Name</p>
+      <p class="muted" id="f-sub" style="font-size:15px"></p>
+    </div>
+    <div class="worst" id="worst-box">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#ff4f7b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="11" cy="14" r="7"/><path d="M15 8l2-2M18 3l1 1M20 5l1-1"/></svg>
+      <div>
+        <p class="label" style="color:var(--pink-text)">Walking bomb</p>
+        <p id="worst" style="font-size:18px;margin-top:2px"></p>
+      </div>
+    </div>
+    <div class="panel">
+      <p class="label" id="bars-title">Explosions</p>
+      <div class="bars" id="bars"></div>
+    </div>
+    <div class="grow"></div>
+    <div class="btn-row">
+      <button class="btn ghost" id="to-setup">Settings</button>
+      <button class="btn orange" id="again">Play again</button>
+    </div>
+  </section>
+
+</main>
+
+<!-- ============ IN-GAME MENU ============ -->
+<div class="modal" id="menu" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+    <span class="paused" id="paused-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>Bomb paused</span>
+    <p class="big" id="menu-title" style="font-size:28px;text-align:center;margin-bottom:6px">Game menu</p>
+    <button class="btn yellow" id="m-continue">Continue game</button>
+    <button class="btn ghost" id="m-restart">Restart game</button>
+    <button class="btn ghost" id="m-setup">Hot Potato menu</button>
+    <a class="btn ghost" href="index.html">Game Night menu</a>
+  </div>
+</div>
+
+<script src="hp-categories.js"></script>
+<script>
+/* ================================================================
+   HOT POTATO – game logic
+   ================================================================ */
+const $ = (id) => document.getElementById(id);
+const SAVE_KEY = "gn_hotpotato";
+const PLAYERS_KEY = "gn_players";
+const TIMERS = { short: [10, 30], normal: [15, 45], long: [20, 60] };
+const ROUNDS = [5, 10, 15, 20];
+
+let settings = { players: [], off: [], spicy: false, timer: "normal", mode: "points", rounds: 10, penalties: true };
+try {
+  const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}");
+  if (s.settings) settings = { ...settings, ...s.settings };
+  if (!settings.players.length) {
+    const shared = JSON.parse(localStorage.getItem(PLAYERS_KEY) || "null");
+    const imp = JSON.parse(localStorage.getItem("gn_imposter") || "{}");
+    settings.players = shared || imp.settings?.players || [];
+  }
+} catch {}
+function save() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ settings }));
+    localStorage.setItem(PLAYERS_KEY, JSON.stringify(settings.players));
+  } catch {}
+}
+
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const nameList = (a) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " & " + a[a.length - 1];
+const rand = (n) => Math.floor(Math.random() * n);
+function show(id) {
+  document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
+  document.body.classList.toggle("hot", id === "s-bomb");
+  document.body.classList.toggle("boom", id === "s-boom");
+  window.scrollTo(0, 0);
+}
+function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch {} }
+
+/* ---------- sound (WebAudio, no files needed) ---------- */
+let ctx = null;
+function audio() {
+  try {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === "suspended") ctx.resume();
+  } catch {}
+  return ctx;
+}
+function tick(high) {
+  const a = ctx; if (!a) return;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = "square"; o.frequency.value = high ? 1100 : 750;
+  g.gain.setValueAtTime(.08, a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .06);
+  o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + .07);
+}
+function explosion() {
+  const a = ctx; if (!a) return;
+  const len = a.sampleRate * 1.2, buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+  const src = a.createBufferSource(); src.buffer = buf;
+  const f = a.createBiquadFilter(); f.type = "lowpass"; f.frequency.setValueAtTime(1800, a.currentTime); f.frequency.exponentialRampToValueAtTime(120, a.currentTime + 1);
+  const g = a.createGain(); g.gain.value = .9;
+  src.connect(f); f.connect(g); g.connect(a.destination); src.start();
+  const o = a.createOscillator(), og = a.createGain();
+  o.frequency.setValueAtTime(90, a.currentTime); o.frequency.exponentialRampToValueAtTime(30, a.currentTime + .8);
+  og.gain.setValueAtTime(.7, a.currentTime); og.gain.exponentialRampToValueAtTime(.001, a.currentTime + .9);
+  o.connect(og); og.connect(a.destination); o.start(); o.stop(a.currentTime + .9);
+}
+
+/* ================= SETUP ================= */
+const allCats = () => [...HP_CATEGORIES, ...(settings.spicy ? HP_SPICY : [])];
+const activeCats = () => allCats().filter((c) => !settings.off.includes(c));
+
+function renderSetup() {
+  $("player-count").textContent = `Players (${settings.players.length})`;
+  $("chips").innerHTML = settings.players.map((p, i) =>
+    `<span class="chip">${esc(p)}<button type="button" data-del="${i}" aria-label="Remove ${esc(p)}">×</button></span>`).join("");
+  $("cats").innerHTML = allCats().map((c) =>
+    `<button type="button" data-cat="${esc(c)}" aria-pressed="${!settings.off.includes(c)}" class="${settings.off.includes(c) ? "" : "on"} ${HP_SPICY.includes(c) ? "spicy" : ""}">${esc(c)}</button>`).join("");
+  $("cat-count").textContent = `${activeCats().length} of ${allCats().length} on`;
+  $("spicy").checked = settings.spicy;
+  $("penalties").checked = settings.penalties;
+  document.querySelectorAll("[data-timer]").forEach((b) => b.classList.toggle("on", b.dataset.timer === settings.timer));
+  document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === settings.mode));
+  $("rounds-row").style.display = settings.mode === "points" ? "" : "none";
+  $("r-val").textContent = settings.rounds;
+  $("rounds-label").textContent = `${settings.rounds} rounds`;
+  save();
+}
+$("add-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("name-input").value.trim();
+  if (!name) return;
+  if (settings.players.some((p) => p.toLowerCase() === name.toLowerCase())) { $("setup-error").textContent = "That name is already in the game."; return; }
+  settings.players.push(name);
+  $("name-input").value = ""; $("setup-error").textContent = "";
+  renderSetup(); $("name-input").focus();
+});
+$("chips").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-del]"); if (!b) return;
+  settings.players.splice(+b.dataset.del, 1); renderSetup();
+});
+$("cats").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-cat]"); if (!b) return;
+  const c = b.dataset.cat;
+  settings.off = settings.off.includes(c) ? settings.off.filter((x) => x !== c) : [...settings.off, c];
+  renderSetup();
+});
+$("cat-all").onclick = () => { settings.off = []; renderSetup(); };
+$("cat-none").onclick = () => { settings.off = allCats(); renderSetup(); };
+$("spicy").onchange = (e) => { settings.spicy = e.target.checked; renderSetup(); };
+$("penalties").onchange = (e) => { settings.penalties = e.target.checked; save(); };
+$("timer-opts").addEventListener("click", (e) => { const b = e.target.closest("[data-timer]"); if (b) { settings.timer = b.dataset.timer; renderSetup(); } });
+$("mode-opts").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (b) { settings.mode = b.dataset.mode; renderSetup(); } });
+$("r-minus").onclick = () => { const i = ROUNDS.indexOf(settings.rounds); settings.rounds = ROUNDS[Math.max(0, (i < 0 ? 1 : i) - 1)]; renderSetup(); };
+$("r-plus").onclick = () => { const i = ROUNDS.indexOf(settings.rounds); settings.rounds = ROUNDS[Math.min(ROUNDS.length - 1, (i < 0 ? 1 : i) + 1)]; renderSetup(); };
+
+/* ================= GAME ================= */
+let game = null;
+
+function startGame() {
+  if (settings.players.length < 2) { $("setup-error").textContent = "You need at least 2 players."; show("s-setup"); return; }
+  if (!activeCats().length) { $("setup-error").textContent = "Turn on at least one category."; show("s-setup"); return; }
+  $("setup-error").textContent = "";
+  game = {
+    round: 0,
+    booms: Object.fromEntries(settings.players.map((p) => [p, 0])),
+    out: [],                 // elimination order
+    usedCats: [],
+    cat: "",
+    starter: settings.players[rand(settings.players.length)],
+  };
+  nextRound();
+}
+$("start").onclick = startGame;
+
+const alive = () => settings.players.filter((p) => !game.out.includes(p));
+
+function pickCat() {
+  let pool = activeCats().filter((c) => !game.usedCats.includes(c) && c !== game.cat);
+  if (!pool.length) { game.usedCats = []; pool = activeCats().filter((c) => c !== game.cat); }
+  if (!pool.length) pool = activeCats();
+  game.cat = pool[rand(pool.length)];
+  game.usedCats.push(game.cat);
+}
+
+function nextRound() {
+  game.round++;
+  pickCat();
+  $("cat-round").textContent = settings.mode === "points" ? `Round ${game.round} of ${settings.rounds}` : `Round ${game.round} · ${plural(alive().length, "player")} left`;
+  $("cat-name").textContent = game.cat;
+  $("starter-text").innerHTML = `<b style="color:var(--yellow)">${esc(game.starter)}</b> starts. Pass to the right.`;
+  show("s-cat");
+}
+$("skip").onclick = () => { pickCat(); $("cat-name").textContent = game.cat; };
+
+/* ================= BOMB ================= */
+let fuse = null;   // { total, left, startedAt, timeout, tickTimer }
+
+function lightFuse() {
+  audio();   // sound must start from a tap (iPhone rule)
+  const [min, max] = TIMERS[settings.timer];
+  const total = (min + Math.random() * (max - min)) * 1000;
+  fuse = { total, left: total, passes: 0 };
+  $("bomb-cat").textContent = game.cat;
+  $("tap-hint").textContent = `Say a ${game.cat.toLowerCase()}, tap anywhere, hand it on`;
+  $("pass-count").textContent = "0";
+  show("s-bomb");
+  runFuse();
+}
+$("light").onclick = lightFuse;
+
+function runFuse() {
+  fuse.startedAt = performance.now();
+  fuse.timeout = setTimeout(blowUp, fuse.left);
+  scheduleTick();
+}
+function stopFuse() {
+  if (!fuse) return;
+  clearTimeout(fuse.timeout); clearTimeout(fuse.tickTimer);
+  fuse.left = Math.max(0, fuse.left - (performance.now() - fuse.startedAt));
+}
+function scheduleTick() {
+  // the closer to the end, the faster it ticks: 900ms -> 140ms
+  const elapsed = fuse.total - (fuse.left - (performance.now() - fuse.startedAt));
+  const p = Math.min(1, elapsed / fuse.total);
+  const gap = 900 - 760 * Math.pow(p, 1.4);
+  document.documentElement.style.setProperty("--beat", gap * 2 + "ms");
+  tick(p > .7);
+  fuse.tickTimer = setTimeout(scheduleTick, gap);
+}
+
+$("tap").addEventListener("click", () => {
+  if (!fuse || !$("s-bomb").classList.contains("active")) return;
+  fuse.passes++;
+  $("pass-count").textContent = fuse.passes;
+  buzz(15);
+  const t = $("tap"); t.classList.remove("tap-flash"); void t.offsetWidth; t.classList.add("tap-flash");
+});
+
+/* ================= BOOM ================= */
+let loser = null;
+
+function blowUp() {
+  clearTimeout(fuse.tickTimer);
+  explosion();
+  buzz([300, 80, 300]);
+  loser = null;
+  const f = document.createElement("div"); f.className = "flash"; document.body.appendChild(f); setTimeout(() => f.remove(), 600);
+  $("boom-info").textContent = `Round ${game.round} · ${fuse.passes} pass${fuse.passes === 1 ? "" : "es"}`;
+  $("who").innerHTML = alive().map((p) => `<button type="button" data-who="${esc(p)}">${esc(p)}</button>`).join("");
+  $("who").style.pointerEvents = "none";                       // stop accidental taps from the panic
+  setTimeout(() => ($("who").style.pointerEvents = ""), 700);
+  $("penalty").hidden = true;
+  $("confirm").disabled = true;
+  $("confirm").textContent = "Tap who had it";
+  show("s-boom");
+  const sec = $("s-boom"); sec.classList.remove("shake"); void sec.offsetWidth; sec.classList.add("shake");
+  fuse = null;
+}
+
+$("who").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-who]"); if (!b) return;
+  loser = b.dataset.who;
+  document.querySelectorAll("#who button").forEach((x) => x.classList.toggle("on", x === b));
+  if (settings.penalties) {
+    $("penalty-text").textContent = HP_PENALTIES[rand(HP_PENALTIES.length)].replace("{name}", loser).replace("{cat}", game.cat.toLowerCase());
+    $("penalty").hidden = false;
+  }
+  const last = settings.mode === "points" ? game.round >= settings.rounds : alive().length - 1 <= 1;
+  $("confirm").textContent = settings.mode === "elim" ? `${loser} is out · ${last ? "See winner" : "Next round"}` : `${loser} explodes · ${last ? "See scores" : "Next round"}`;
+  $("confirm").disabled = false;
+});
+
+$("confirm").onclick = () => {
+  if (!loser) return;
+  game.booms[loser]++;
+  if (settings.mode === "elim") game.out.push(loser);
+  game.starter = settings.mode === "elim" ? alive()[rand(alive().length)] : loser;   // loser starts next round
+  const done = settings.mode === "points" ? game.round >= settings.rounds : alive().length <= 1;
+  done ? showFinal() : nextRound();
+};
+
+/* ================= FINAL ================= */
+function showFinal() {
+  const b = game.booms;
+  $("f-info").textContent = `Game over · ${plural(game.round, "round")}`;
+  if (settings.mode === "elim") {
+    const winner = alive()[0];
+    $("f-title").textContent = "Last one standing";
+    $("f-name").textContent = winner || "Nobody";
+    $("f-sub").textContent = "Survived every bomb";
+    const first = game.out[0];
+    $("worst").textContent = `${first} · out first`;
+    $("worst-box").style.display = first ? "" : "none";
+    $("bars-title").textContent = "Order they went out";
+    $("bars").innerHTML = game.out.slice().reverse().map((p, i) =>
+      `<div class="bar"><span style="grid-column:1/3">${i + 2}. ${esc(p)}</span><b class="muted" style="font-size:13px;white-space:nowrap">${i === game.out.length - 1 ? "first" : ""}</b></div>`).join("");
+  } else {
+    const order = settings.players.slice().sort((x, y) => b[x] - b[y]);
+    const min = b[order[0]], max = b[order[order.length - 1]];
+    const best = order.filter((p) => b[p] === min);
+    const worst = order.filter((p) => b[p] === max);
+    $("f-title").textContent = "Coolest under pressure";
+    $("f-name").textContent = nameList(best);
+    $("f-sub").textContent = min === 0 ? "Never exploded once" : `Exploded only ${plural(min, "time")}`;
+    $("worst-box").style.display = max > min ? "" : "none";
+    $("worst").textContent = `${nameList(worst)} · exploded ${plural(max, "time")}`;
+    $("bars-title").textContent = "Explosions";
+    $("bars").innerHTML = order.slice().reverse().map((p) =>
+      `<div class="bar ${b[p] === max && max > 0 ? "top" : ""}"><span>${esc(p)}</span><div class="track"><div class="fill" style="width:${max ? (b[p] / max) * 100 : 0}%"></div></div><b>${b[p]}</b></div>`).join("");
+  }
+  show("s-final");
+}
+$("again").onclick = startGame;
+$("to-setup").onclick = () => { renderSetup(); show("s-setup"); };
+
+/* ================= IN-GAME MENU ================= */
+function openMenu() {
+  const ticking = $("s-bomb").classList.contains("active") && fuse;
+  if (ticking) stopFuse();                 // the bomb pauses while the menu is open
+  $("paused-badge").classList.toggle("show", !!ticking);
+  $("menu").hidden = false; $("m-continue").focus();
+}
+function closeMenu() {
+  $("menu").hidden = true;
+  if ($("s-bomb").classList.contains("active") && fuse) { audio(); runFuse(); }
+}
+document.querySelectorAll("[data-menu]").forEach((b) => (b.onclick = openMenu));
+$("m-continue").onclick = closeMenu;
+$("menu").addEventListener("click", (e) => { if (e.target.id === "menu") closeMenu(); });
+function leaveGame() { if (fuse) { stopFuse(); fuse = null; } $("menu").hidden = true; }
+$("m-restart").onclick = () => { leaveGame(); startGame(); };
+$("m-setup").onclick = () => { leaveGame(); renderSetup(); show("s-setup"); };
+
+// phone locked or app switched mid-bomb: pause it instead of exploding in someone's pocket
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && fuse && $("s-bomb").classList.contains("active") && $("menu").hidden) openMenu();
+});
+
+renderSetup();
+</script>
+</body>
+</html>
