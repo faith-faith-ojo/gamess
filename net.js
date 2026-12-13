@@ -78,9 +78,11 @@ async function joinRoom(code, profile) {
 function watchRoom(code, cb) {
   return F.onSnapshot(roomRef(code), (s) => cb(s.exists() ? s.data() : null), () => cb(null));
 }
+// cb(players, fromServer) – fromServer is false for the quick first copy from the phone's cache,
+// which can be incomplete (e.g. only you). Never make decisions on that one.
 function watchPlayers(code, cb) {
-  return F.onSnapshot(F.collection(db, "rooms", code, "players"),
-    (qs) => cb(qs.docs.map((d) => ({ uid: d.id, ...d.data() }))), () => cb([]));
+  return F.onSnapshot(F.collection(db, "rooms", code, "players"), { includeMetadataChanges: true },
+    (qs) => cb(qs.docs.map((d) => ({ uid: d.id, ...d.data() })), !qs.metadata.fromCache), () => cb([], false));
 }
 const updateRoom = (code, patch) => F.updateDoc(roomRef(code), patch);
 const updateMe = (code, patch) => F.updateDoc(playerRef(code, uid()), patch);

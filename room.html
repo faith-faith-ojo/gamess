@@ -367,7 +367,7 @@ const ONLINE_GAMES = [
   { id: "paranoia",       name: "Paranoia",       color: "#b49bff", min: 3, note: "Questions sent to one phone" },
 ];
 const gameById = (id) => ONLINE_GAMES.find((g) => g.id === id);
-const ONLINE_MS = 60000;   // a player is "online" if their phone checked in within the last minute
+const ALIVE_MS = 90000;   // a player counts as gone if THIS phone saw no sign of life from them for 90 s
 
 // ---------- who am I ----------
 const params = new URLSearchParams(location.search);
@@ -394,7 +394,15 @@ function fail(title, text) {
 }
 const names = (a) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " & " + a[a.length - 1];
 const isHost = () => room && room.host === me;
-const online = (p) => Date.now() - (p.seen || 0) < ONLINE_MS;
+// Every phone sends a "still here" signal every 20 s. Each phone notes, by its OWN clock,
+// when it last saw a player's signal change. That way different phone clocks don't matter.
+const lastSign = {};
+function noteSigns(list) {
+  const now = Date.now();
+  list.forEach((p) => { const k = p.seen; if (!lastSign[p.uid] || lastSign[p.uid].seen !== k) lastSign[p.uid] = { seen: k, at: now }; });
+}
+const online = (p) => !lastSign[p.uid] || Date.now() - lastSign[p.uid].at < ALIVE_MS;
+let listFromServer = false;
 const sorted = () => players.slice().sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
 
 // ---------- start ----------
@@ -450,12 +458,16 @@ async function join(c, quiet) {
 
 // ---------- inside a room ----------
 function enter() {
-  room = undefined; players = [];
+  room = undefined; players = []; listFromServer = false;
+  for (const k in lastSign) delete lastSign[k];
   localStorage.setItem("gn_room", JSON.stringify({ code, at: Date.now() }));
   history.replaceState(null, "", "room.html?room=" + code);
   drawQR();
   unsubs.push(Net.watchRoom(code, (r) => { room = r; render(); }));
-  unsubs.push(Net.watchPlayers(code, (p) => { players = p; render(); }));
+  unsubs.push(Net.watchPlayers(code, (p, fromServer) => {
+    if (fromServer === false && listFromServer) return;      // ignore stale cache copies once we have the real list
+    players = p; listFromServer = fromServer !== false; noteSigns(p); render();
+  }));
   clearInterval(beat);
   beat = setInterval(() => { Net.updateMe(code, { seen: Date.now() }).catch(() => {}); checkHost(); render(); }, 20000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && code) Net.updateMe(code, { seen: Date.now() }).catch(() => {}); });
@@ -469,11 +481,18 @@ function leaveLocal(msg) {
   showJoin(msg);
 }
 
+// the host's player entry is missing: only act if it stays missing for 10 s
+const missing = {};
+function missingSince(id) {
+  if (!missing[id]) { missing[id] = Date.now(); setTimeout(() => { checkHost(); }, 10500); return false; }
+  return Date.now() - missing[id] > 10000;
+}
 // the host left or their phone died: the longest-waiting online player takes over
 function checkHost() {
-  if (!room || !players.length || isHost()) return;
+  if (!room || !players.length || isHost() || !listFromServer) return;   // only decide on the complete list
   const host = players.find((p) => p.uid === room.host);
   if (host && online(host)) return;
+  if (!host && !missingSince(room.host)) return;          // host just disappeared: wait a moment before acting
   const next = sorted().find((p) => online(p));
   if (next && next.uid === me) Net.takeHost(code).then(() => toast("You're the host now")).catch(() => {});
 }
@@ -483,7 +502,7 @@ function render() {
   if (room === undefined) return;               // still loading
   if (room === null) return leaveLocal("That room was closed.");
   const mine = players.find((p) => p.uid === me);
-  if (players.length && !mine) return leaveLocal("You were removed from the room.");
+  if (listFromServer && players.length && !mine) return leaveLocal("You were removed from the room.");
   checkHost();
   const g = gameById(room.game);
   document.documentElement.style.setProperty("--accent", g ? g.color : "#6f95ff");
