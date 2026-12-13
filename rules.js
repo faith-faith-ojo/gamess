@@ -53,6 +53,20 @@ const RULES = {
       "Imposter caught and guesses wrong → every civilian gets +1.",
       "Want more fun? The loser of each round does a mini dare chosen by the winner.",
     ],
+    online: {
+      how: [
+        "Your phone shows your secret role. Only you can see it.",
+        "Civilians get the secret word. The imposter only gets the category (and a hint, if on).",
+        "Starting with the chosen player, everyone says ONE word that fits, out loud.",
+        "When the timer ends, everyone votes on their own phone. Votes are secret.",
+        "The host reveals the imposter. If caught, the imposter gets one guess at the word.",
+      ],
+      rules: [
+        "Never say the secret word itself.",
+        "Don't show your screen to anyone.",
+        "A tie means you talk again and vote again.",
+      ],
+    },
   },
 
   "never-have-i-ever": {
@@ -96,6 +110,19 @@ const RULES = {
       "The winner of each question gets +1. The final verdict shows who was picked the most.",
       "Optional house rule: whoever gets picked has to explain why the group is wrong (or right).",
     ],
+    online: {
+      how: [
+        "The same question shows on every phone.",
+        "Count down 3, 2, 1, then everyone taps a name on their own phone.",
+        "Votes are secret. Nobody sees who voted for whom.",
+        "When everyone has voted, the result shows on all phones.",
+      ],
+      rules: [
+        "One vote per phone. You can vote for yourself.",
+        "A tie means both players win the question.",
+        "No peeking at other people's screens!",
+      ],
+    },
   },
 
   "hot-potato": {
@@ -143,6 +170,20 @@ const RULES = {
       "Refuse to answer with no skips left → take a dare from the group or a drink, your choice.",
       "If you peek at a question that isn't yours, you answer the next one too.",
     ],
+    online: {
+      how: [
+        "Each round, one player gets a secret question on their phone. Only they see it.",
+        "SOLO: they say a name out loud. SHOW IT: the question goes to the next player's phone, and they say the name.",
+        "The named person flips the coin on their phone.",
+        "Heads: the question shows on every phone. Tails: it stays secret forever.",
+      ],
+      rules: [
+        "Answer honestly, and only with the name of someone playing.",
+        "Don't show your screen. Don't screenshot.",
+        "Spicy is flirty. Adult 25+ only unlocks when everyone is 25+ and okay with it.",
+        "What happens in Paranoia stays in Paranoia.",
+      ],
+    },
   },
 };
 

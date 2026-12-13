@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#120b1f" />
+  <title>Online room · Game Night</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="favicon-64.png" type="image/png" sizes="64x64" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <style>
+    @font-face { font-family: "Bagel Fat One"; src: url(bagel-fat-one.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 800; src: url(nunito-800.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 900; src: url(nunito-900.woff2) format("woff2"); font-display: swap; }
+    :root { --text: #f4eefc; --muted: #b9adc9; --yellow: #e6b85c; --blue: #6f95ff; --mint: #34c79a; --pink: #ff4f7b; --ink: #16101f; --edge: rgba(255,255,255,.14); --surface: rgba(255,255,255,.07); --surface2: rgba(255,255,255,.12); --accent: var(--blue); }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    html { background: #120b1f; }
+    body { min-height: 100vh; font-family: "Nunito", system-ui, sans-serif; font-weight: 800; color: var(--text); background: linear-gradient(160deg, #120b1f, #3a1238) fixed; -webkit-tap-highlight-color: transparent; }
+    main { max-width: 460px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 14px) 22px calc(env(safe-area-inset-bottom) + 22px); display: flex; flex-direction: column; }
+    .screen { display: none; flex: 1; flex-direction: column; gap: 14px; }
+    .screen.active { display: flex; animation: inn .3s ease both; }
+    @keyframes inn { from { opacity: 0; transform: translateY(12px); } }
+    button { font: inherit; color: inherit; border: none; cursor: pointer; background: none; }
+    a { color: inherit; }
+    .big { font-family: "Bagel Fat One", "Arial Black", sans-serif; font-weight: 400; line-height: 1; }
+    .label { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+    .muted { color: var(--muted); }
+    .grow { flex: 1; }
+    .top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; gap: 10px; }
+    .back { color: var(--muted); text-decoration: none; font-size: 15px; padding: 10px 0; }
+    .tag { padding: 6px 12px; border-radius: 999px; font-size: 13px; background: var(--surface2); }
+    .tag.host { background: rgba(111,149,255,.2); color: #8fb0ff; }
+    .panel { padding: 14px 16px; border-radius: 20px; background: var(--surface); border: 1.5px solid var(--edge); display: flex; flex-direction: column; gap: 12px; }
+    .btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 58px; padding: 0 18px; border-radius: 18px; font-size: 18px; font-weight: 900; text-decoration: none; text-align: center; transition: transform .1s; }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .45; pointer-events: none; }
+    .btn.blue { background: var(--blue); color: #0b1430; }
+    .btn.mint { background: var(--mint); color: #0b241b; }
+    .btn.yellow { background: var(--yellow); color: var(--ink); }
+    .btn.accent { background: var(--accent); color: var(--ink); }
+    .btn.ghost { background: var(--surface2); color: var(--text); font-size: 16px; }
+    .small { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 12px; background: var(--surface2); font-size: 14px; }
+    .error { color: #ff8aa6; font-size: 14px; min-height: 18px; text-align: center; }
+
+    /* join */
+    .code-input { width: 100%; height: 76px; border-radius: 18px; border: 2px solid var(--edge); background: rgba(0,0,0,.25); color: #fff; font-family: "Bagel Fat One", sans-serif; font-size: 44px; text-align: center; letter-spacing: 16px; text-transform: uppercase; padding-left: 16px; }
+    .code-input:focus { outline: none; border-color: var(--mint); }
+    .me-card { display: flex; align-items: center; gap: 14px; }
+
+    /* lobby */
+    .code-box { align-items: center; text-align: center; background: rgba(111,149,255,.1); border: 2px solid var(--blue); }
+    .code-big { font-size: 58px; letter-spacing: 6px; color: #fff; }
+    .qr { width: 150px; height: 150px; padding: 8px; border-radius: 14px; background: #fff; }
+    .qr svg { width: 100%; height: 100%; display: block; }
+    .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px 6px; }
+    .pl { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; text-align: center; position: relative; padding: 4px 0; border-radius: 14px; }
+    .pl span.n { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pl.off svg { opacity: .35; filter: grayscale(1); }
+    .pl .ok { position: absolute; top: 46px; right: calc(50% - 32px); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--mint); color: #0b241b; font-size: 12px; }
+    button.pl:focus-visible { outline: 3px solid var(--yellow); }
+    .games { display: flex; flex-direction: column; gap: 8px; }
+    .game { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 16px; border-radius: 16px; border: 2px solid transparent; background: var(--surface); font-size: 16px; text-align: left; }
+    .game i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); }
+    .game[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+    .game small { display: block; font-size: 12px; color: var(--muted); }
+
+    /* rules */
+    .rules-list { display: flex; flex-direction: column; gap: 10px; }
+    .rules-list li { display: flex; gap: 10px; font-size: 14px; line-height: 1.4; list-style: none; }
+    .rules-list li::before { content: ""; flex: none; width: 7px; height: 7px; margin-top: 7px; border-radius: 50%; background: var(--accent); }
+    ol.rules-list { counter-reset: s; }
+    ol.rules-list li::before { content: counter(s); counter-increment: s; width: 24px; height: 24px; margin-top: 0; display: grid; place-items: center; font-size: 12px; color: var(--ink); }
+    .punish { background: rgba(255,79,123,.08); border-color: rgba(255,79,123,.35); }
+    .punish .rules-list li::before { background: #ff8aa6; }
+    .ready-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 16px; background: rgba(0,0,0,.25); gap: 10px; }
+    .ready-dots { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+    .ready-dots span { position: relative; }
+    .ready-dots span.r::after { content: "✓"; position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--mint); color: #0b241b; font-size: 9px; }
+    .rows { display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border-radius: 16px; background: rgba(255,255,255,.06); }
+    .row .n { flex: 1; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .state { padding: 5px 10px; border-radius: 999px; font-size: 13px; background: var(--surface2); color: var(--muted); white-space: nowrap; }
+    .state.r { background: rgba(52,199,154,.18); color: var(--mint); }
+    .progress { height: 8px; border-radius: 4px; background: var(--surface2); overflow: hidden; }
+    .progress i { display: block; height: 100%; background: var(--mint); transition: width .3s; }
+
+    .sticky-foot { position: sticky; bottom: 0; margin: 0 -22px calc(-1 * (env(safe-area-inset-bottom) + 22px)); padding: 14px 22px calc(env(safe-area-inset-bottom) + 18px); display: flex; flex-direction: column; gap: 10px; background: linear-gradient(to bottom, rgba(26,12,36,0), #2a1031 22%); }
+
+    /* modal */
+    .modal { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(5,3,10,.75); }
+    .modal[hidden] { display: none; }
+    .modal-box { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; padding: 22px 18px calc(env(safe-area-inset-bottom) + 18px); border-radius: 26px; background: #1d1428; border: 1.5px solid var(--edge); }
+    .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 90px); transform: translateX(-50%); z-index: 20; padding: 10px 16px; border-radius: 999px; background: #2a1f3a; border: 1px solid var(--edge); font-size: 14px; }
+    .toast[hidden] { display: none; }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+<main>
+
+  <!-- connecting / error -->
+  <section class="screen active" id="s-load">
+    <div class="grow" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center">
+      <p class="big" style="font-size:34px" id="load-title">Connecting…</p>
+      <p class="muted" id="load-text" style="max-width:290px;line-height:1.45"></p>
+      <button class="btn ghost" id="retry" hidden style="width:100%">Try again</button>
+      <a class="back" href="index.html">‹ Game Night</a>
+    </div>
+  </section>
+
+  <!-- join -->
+  <section class="screen" id="s-join">
+    <div class="top"><a class="back" href="index.html">‹ Game Night</a></div>
+    <div>
+      <p class="label">Join a room</p>
+      <h1 class="big" style="font-size:42px;color:var(--mint);margin-top:4px">Enter the code</h1>
+    </div>
+    <form id="join-form" style="display:flex;flex-direction:column;gap:14px">
+      <label class="label" for="code-in" style="position:absolute;left:-9999px">Room code</label>
+      <input class="code-input" id="code-in" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="····" />
+      <p class="muted" style="font-size:14px;text-align:center">Got a QR code? Just scan it with your phone camera.</p>
+      <div class="panel me-card">
+        <span id="join-av"></span>
+        <div class="grow"><p class="muted" style="font-size:13px">You'll join as</p><p id="join-name" style="font-size:20px;margin-top:2px"></p></div>
+        <a class="small" href="character.html?back=room.html" id="edit-me">Edit</a>
+      </div>
+      <p class="error" id="join-error" role="alert"></p>
+      <div class="grow"></div>
+      <button class="btn mint" id="join-btn" type="submit">Join room</button>
+    </form>
+  </section>
+
+  <!-- lobby -->
+  <section class="screen" id="s-lobby">
+    <div class="top">
+      <button class="back" id="leave">‹ Leave room</button>
+      <span class="tag host" id="host-tag" hidden>You're the host</span>
+    </div>
+    <div class="panel code-box">
+      <p class="label">Room code</p>
+      <p class="big code-big" id="code-big">····</p>
+      <div class="qr" id="qr" role="img" aria-label="QR code to join this room"></div>
+      <p class="muted" style="font-size:14px">Friends scan this with their camera, or open Game Night → Join room and type the code</p>
+      <button class="small" id="share"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/></svg><span id="share-label">Share link</span></button>
+    </div>
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <p class="label" id="count">Players</p>
+        <span id="online" style="font-size:13px;color:var(--mint)"></span>
+      </div>
+      <div class="players" id="players"></div>
+      <p class="muted" id="host-hint" style="font-size:12px;text-align:center" hidden>Tap a player to remove them</p>
+    </div>
+
+    <div id="host-pick">
+      <p class="label" style="margin-bottom:8px">Pick a game</p>
+      <div class="games" id="games"></div>
+    </div>
+    <div class="panel" id="guest-wait" style="align-items:center;text-align:center">
+      <p class="muted" id="guest-text">Waiting for the host to pick a game…</p>
+    </div>
+    <div class="grow"></div>
+    <p class="error" id="lobby-error" role="alert"></p>
+    <button class="btn blue" id="start" hidden>Start</button>
+  </section>
+
+  <!-- rules + ready -->
+  <section class="screen" id="s-rules">
+    <div class="top">
+      <span id="rules-me" style="display:flex;align-items:center;gap:8px;font-size:14px"></span>
+      <span class="tag" id="rules-tag">Next game</span>
+    </div>
+    <div>
+      <p class="label">Rules &amp; how to play</p>
+      <h1 class="big" id="rules-title" style="font-size:40px;color:var(--accent);margin-top:4px">Game</h1>
+    </div>
+    <p id="rules-intro" style="font-size:15px;line-height:1.45;color:#e7dff3"></p>
+    <div class="panel"><p class="label" style="color:var(--accent)">How to play</p><ol class="rules-list" id="rules-how"></ol></div>
+    <div class="panel"><p class="label" style="color:var(--accent)">Rules</p><ul class="rules-list" id="rules-rules"></ul></div>
+    <div class="panel punish"><p class="label" style="color:#ff8aa6">Points &amp; punishments</p><ul class="rules-list" id="rules-punish"></ul></div>
+    <div class="sticky-foot">
+      <div class="ready-bar">
+        <span class="muted" id="ready-count" style="font-size:13px;white-space:nowrap">Ready 0 / 0</span>
+        <div class="ready-dots" id="ready-dots"></div>
+      </div>
+      <button class="btn mint" id="ready">I've read it · I'm ready</button>
+    </div>
+  </section>
+
+  <!-- ready check -->
+  <section class="screen" id="s-ready">
+    <div class="top">
+      <span class="tag">Room <b id="ready-code" style="letter-spacing:2px"></b></span>
+      <span class="tag host" id="ready-host-tag" hidden>You're the host</span>
+    </div>
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px">
+      <div>
+        <p class="label" id="ready-game">Game · ready check</p>
+        <h1 class="big" style="font-size:38px;margin-top:4px">Who's ready?</h1>
+      </div>
+      <span class="big" id="ready-frac" style="font-size:34px;color:var(--mint)">0/0</span>
+    </div>
+    <div class="progress"><i id="ready-prog" style="width:0"></i></div>
+    <div class="rows" id="ready-rows"></div>
+    <button class="small" id="reread" style="align-self:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6M9 11h6"/></svg>Read the rules again</button>
+    <div class="grow"></div>
+    <div id="host-start" style="display:grid;grid-template-columns:1fr 2fr;gap:10px" hidden>
+      <button class="btn ghost" id="start-anyway" style="line-height:1.15">Start<br />anyway</button>
+      <button class="btn accent" id="start-game" disabled>Waiting…</button>
+    </div>
+    <p class="muted" id="ready-foot" style="font-size:13px;text-align:center"></p>
+    <button class="btn ghost" id="back-lobby" hidden>Back to lobby</button>
+  </section>
+
+  <!-- playing (placeholder until the online games arrive) -->
+  <section class="screen" id="s-play">
+    <div class="top"><span class="tag">Room <b id="play-code" style="letter-spacing:2px"></b></span></div>
+    <div class="grow" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center">
+      <p class="big" id="play-title" style="font-size:40px;color:var(--accent)">Game</p>
+      <p style="font-size:17px">Everyone is in. The room works! 🎉</p>
+      <p class="muted" style="max-width:300px;line-height:1.45">The online version of this game is the next part we build. For now, the host can bring everyone back to the lobby.</p>
+    </div>
+    <button class="btn ghost" id="play-back" hidden>Back to lobby</button>
+  </section>
+</main>
+
+<!-- remove player -->
+<div class="modal" id="kick" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="kick-title">
+    <div style="display:flex;justify-content:center" id="kick-av"></div>
+    <p class="big" id="kick-title" style="font-size:24px;text-align:center">Remove player?</p>
+    <button class="btn" id="kick-yes" style="background:var(--pink);color:var(--ink)">Remove</button>
+    <button class="btn ghost" id="kick-no">Cancel</button>
+  </div>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script src="avatar.js"></script>
+<script src="qrcode.js"></script>
+<script src="rules.js"></script>
+<script type="module">
+import { Net } from "./net.js";
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const A = window.GNAvatar;
+
+// online games (more come later)
+const ONLINE_GAMES = [
+  { id: "most-likely-to", name: "Most Likely To", color: "#6f95ff", min: 3, note: "Secret votes on every phone" },
+  { id: "imposter",       name: "Imposter",       color: "#ff4f7b", min: 3, note: "Your role on your own phone" },
+  { id: "paranoia",       name: "Paranoia",       color: "#b49bff", min: 3, note: "Questions sent to one phone" },
+];
+const gameById = (id) => ONLINE_GAMES.find((g) => g.id === id);
+const ONLINE_MS = 60000;   // a player is "online" if their phone checked in within the last minute
+
+// ---------- who am I ----------
+const params = new URLSearchParams(location.search);
+// coming back from the character builder: restore the join/create intent
+const pending = sessionStorage.getItem("gn_room_intent");
+if (pending && !location.search) { sessionStorage.removeItem("gn_room_intent"); location.replace("room.html" + pending); }
+const profile = A.load();
+if (!profile || !profile.name) {
+  sessionStorage.setItem("gn_room_intent", location.search || "?join");
+  location.replace("character.html?back=room.html");
+}
+
+let me = null, code = null, room = undefined, players = [], unsubs = [], beat = null, screenNow = "s-load", kickId = null;
+
+function show(id) {
+  if (screenNow === id) return;
+  screenNow = id;
+  document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
+  window.scrollTo(0, 0);
+}
+function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2500); }
+function fail(title, text) {
+  $("load-title").textContent = title; $("load-text").textContent = text; $("retry").hidden = false; show("s-load");
+}
+const isHost = () => room && room.host === me;
+const online = (p) => Date.now() - (p.seen || 0) < ONLINE_MS;
+const sorted = () => players.slice().sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+
+// ---------- start ----------
+async function boot() {
+  $("retry").hidden = true; $("load-title").textContent = "Connecting…"; $("load-text").textContent = ""; show("s-load");
+  try { me = await Net.init(); }
+  catch (e) { console.warn(e); return fail("Can't connect", "Check your internet connection and try again. Online rooms need internet the whole time."); }
+
+  const wanted = (params.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+  const saved = (() => { try { return JSON.parse(localStorage.getItem("gn_room") || "null"); } catch { return null; } })();
+
+  if (params.has("create")) return create();
+  if (params.has("join")) return showJoin();
+  if (wanted.length === 4) return join(wanted);
+  if (saved && saved.code && Date.now() - (saved.at || 0) < 12 * 3600e3) return join(saved.code, true);
+  showJoin();
+}
+$("retry").onclick = boot;
+
+function showJoin(msg) {
+  $("join-av").innerHTML = A.svg(profile.avatar, 56, profile.name + "'s character");
+  $("join-name").textContent = profile.name;
+  $("join-error").textContent = msg || "";
+  show("s-join");
+  setTimeout(() => $("code-in").focus(), 100);
+}
+$("code-in").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4); $("join-error").textContent = ""; });
+$("edit-me").onclick = () => sessionStorage.setItem("gn_room_intent", "?join");
+$("join-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const c = $("code-in").value;
+  if (c.length !== 4) { $("join-error").textContent = "The code has 4 characters."; return; }
+  join(c);
+});
+
+async function create() {
+  $("load-title").textContent = "Creating your room…";
+  try { code = await Net.createRoom(profile); }
+  catch (e) { console.warn(e); return fail("Couldn't create the room", "Something went wrong. Check your internet and try again."); }
+  enter();
+}
+
+async function join(c, quiet) {
+  $("load-title").textContent = "Joining " + c + "…"; show("s-load");
+  try { await Net.joinRoom(c, profile); code = c; enter(); }
+  catch (e) {
+    console.warn(e);
+    localStorage.removeItem("gn_room");
+    if (quiet) return showJoin();
+    showJoin(e.message === "notfound" ? `No room called ${c}. Check the code with the host.` : "Couldn't join. Check your internet and try again.");
+  }
+}
+
+// ---------- inside a room ----------
+function enter() {
+  room = undefined; players = [];
+  localStorage.setItem("gn_room", JSON.stringify({ code, at: Date.now() }));
+  history.replaceState(null, "", "room.html?room=" + code);
+  drawQR();
+  unsubs.push(Net.watchRoom(code, (r) => { room = r; render(); }));
+  unsubs.push(Net.watchPlayers(code, (p) => { players = p; render(); }));
+  clearInterval(beat);
+  beat = setInterval(() => { Net.updateMe(code, { seen: Date.now() }).catch(() => {}); checkHost(); render(); }, 20000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && code) Net.updateMe(code, { seen: Date.now() }).catch(() => {}); });
+}
+
+function leaveLocal(msg) {
+  unsubs.forEach((u) => u && u()); unsubs = []; clearInterval(beat);
+  localStorage.removeItem("gn_room");
+  code = null; room = undefined; players = [];
+  history.replaceState(null, "", "room.html");
+  showJoin(msg);
+}
+
+// the host left or their phone died: the longest-waiting online player takes over
+function checkHost() {
+  if (!room || !players.length || isHost()) return;
+  const host = players.find((p) => p.uid === room.host);
+  if (host && online(host)) return;
+  const next = sorted().find((p) => online(p));
+  if (next && next.uid === me) Net.takeHost(code).then(() => toast("You're the host now")).catch(() => {});
+}
+
+function render() {
+  if (!code) return;
+  if (room === undefined) return;               // still loading
+  if (room === null) return leaveLocal("That room was closed.");
+  const mine = players.find((p) => p.uid === me);
+  if (players.length && !mine) return leaveLocal("You were removed from the room.");
+  checkHost();
+  const g = gameById(room.game);
+  document.documentElement.style.setProperty("--accent", g ? g.color : "#6f95ff");
+  if (room.phase === "rules") return renderRules(g, mine);
+  if (room.phase === "playing") return renderPlay(g);
+  renderLobby(g);
+}
+
+function drawQR() {
+  const url = location.origin + location.pathname + "?room=" + code;
+  try {
+    const q = qrcode(0, "M"); q.addData(url); q.make();
+    $("qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  } catch { $("qr").hidden = true; }
+  $("share").onclick = async () => {
+    try {
+      if (navigator.share) await navigator.share({ title: "Join my Game Night", text: `Room code ${code}`, url });
+      else { await navigator.clipboard.writeText(url); $("share-label").textContent = "Link copied!"; setTimeout(() => ($("share-label").textContent = "Share link"), 2000); }
+    } catch {}
+  };
+}
+
+// ---------- lobby ----------
+function renderLobby(g) {
+  $("code-big").textContent = code;
+  $("host-tag").hidden = !isHost();
+  const list = sorted();
+  const on = list.filter(online).length;
+  $("count").textContent = `Players (${list.length})`;
+  $("online").textContent = on === list.length ? "● all online" : `● ${on} of ${list.length} online`;
+  $("players").innerHTML = list.map((p) => {
+    const tag = isHost() && p.uid !== me ? "button" : "div";
+    return `<${tag} class="pl ${online(p) ? "" : "off"}" ${tag === "button" ? `type="button" data-kick="${p.uid}" aria-label="Remove ${esc(p.name)}"` : ""}>
+      ${A.svg(p.avatar, 58, p.name + "'s character")}
+      <span class="n">${esc(p.name)}${p.uid === room.host ? " ★" : ""}${p.uid === me ? " (you)" : ""}</span></${tag}>`;
+  }).join("");
+  $("host-hint").hidden = !(isHost() && list.length > 1);
+
+  $("host-pick").hidden = !isHost();
+  $("guest-wait").hidden = isHost();
+  $("start").hidden = !isHost();
+  if (isHost()) {
+    $("games").innerHTML = ONLINE_GAMES.map((x) =>
+      `<button type="button" class="game" style="--c:${x.color}" data-game="${x.id}" aria-pressed="${room.game === x.id}"><span>${x.name}<small>${x.note} · ${x.min}+ players</small></span><i></i></button>`).join("");
+    const enough = g && list.length >= g.min;
+    $("start").disabled = !enough;
+    $("start").textContent = !g ? "Pick a game first" : enough ? `Start ${g.name}` : `${g.name} needs ${g.min}+ players`;
+  } else {
+    const host = list.find((p) => p.uid === room.host);
+    $("guest-text").innerHTML = g
+      ? `<b style="color:${g.color}">${esc(host ? host.name : "The host")}</b> picked <b style="color:${g.color}">${g.name}</b>. Waiting for them to start…`
+      : `Waiting for ${esc(host ? host.name : "the host")} to pick a game…`;
+  }
+  show("s-lobby");
+}
+$("games").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-game]"); if (!b || !isHost()) return;
+  Net.updateRoom(code, { game: b.dataset.game }).catch(() => toast("Couldn't change the game"));
+});
+$("start").onclick = () => {
+  if (!isHost()) return;
+  Net.updateRoom(code, { phase: "rules", round: (room.round || 0) + 1 }).catch(() => toast("Couldn't start. Try again."));
+};
+$("players").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-kick]"); if (!b || !isHost()) return;
+  kickId = b.dataset.kick;
+  const p = players.find((x) => x.uid === kickId);
+  $("kick-av").innerHTML = A.svg(p.avatar, 80);
+  $("kick-title").textContent = `Remove ${p.name}?`;
+  $("kick").hidden = false;
+});
+$("kick-no").onclick = () => ($("kick").hidden = true);
+$("kick-yes").onclick = () => { $("kick").hidden = true; Net.removePlayer(code, kickId).catch(() => toast("Couldn't remove them")); };
+
+$("leave").onclick = async () => {
+  try {
+    const others = sorted().filter((p) => p.uid !== me);
+    if (isHost()) {
+      if (others.length) await Net.updateRoom(code, { host: (others.find(online) || others[0]).uid });
+      else await Net.deleteRoom(code);
+    }
+    await Net.removePlayer(code, me);
+  } catch {}
+  unsubs.forEach((u) => u && u()); unsubs = []; clearInterval(beat);
+  localStorage.removeItem("gn_room");
+  location.href = "index.html";
+};
+
+// ---------- rules + ready ----------
+let rulesFor = null, rereading = false;
+function renderRules(g, mine) {
+  const ready = mine && mine.readyFor === room.round;
+  const list = sorted();
+  const n = list.filter((p) => p.readyFor === room.round).length;
+  if (!ready || rereading) {
+    if (rulesFor !== room.game) {
+      rulesFor = room.game;
+      const base = (typeof RULES !== "undefined" && RULES[room.game]) || null;
+      const r = (base && base.online) ? { ...base, ...base.online } : base || { title: g ? g.name : "Game", intro: "", how: [], rules: [], punish: [] };
+      $("rules-title").textContent = r.title;
+      $("rules-intro").textContent = r.intro;
+      $("rules-how").innerHTML = r.how.map((x) => `<li>${esc(x)}</li>`).join("");
+      $("rules-rules").innerHTML = r.rules.map((x) => `<li>${esc(x)}</li>`).join("");
+      $("rules-punish").innerHTML = r.punish.map((x) => `<li>${esc(x)}</li>`).join("");
+    }
+    $("rules-me").innerHTML = A.svg(profile.avatar, 34) + `<span>${esc(profile.name)}</span>`;
+    $("rules-tag").textContent = "Next: " + (g ? g.name : "game");
+    $("ready-count").textContent = `Ready ${n} / ${list.length}`;
+    $("ready-dots").innerHTML = list.map((p) => `<span class="${p.readyFor === room.round ? "r" : ""}">${A.svg(p.avatar, 30, p.name)}</span>`).join("");
+    $("ready").textContent = ready ? "Back to the ready check" : "I've read it · I'm ready";
+    show("s-rules");
+    return;
+  }
+  // ready check
+  $("ready-code").textContent = code;
+  $("ready-host-tag").hidden = !isHost();
+  $("ready-game").textContent = (g ? g.name : "Game") + " · ready check";
+  $("ready-frac").textContent = `${n}/${list.length}`;
+  $("ready-prog").style.width = (list.length ? (n / list.length) * 100 : 0) + "%";
+  $("ready-rows").innerHTML = list.map((p) => {
+    const r = p.readyFor === room.round;
+    return `<div class="row">${A.svg(p.avatar, 44, p.name)}<span class="n">${esc(p.name)}${p.uid === room.host ? " ★" : ""}</span>
+      <span class="state ${r ? "r" : ""}">${r ? "✓ Ready" : online(p) ? "Reading rules…" : "Offline"}</span></div>`;
+  }).join("");
+  $("host-start").hidden = !isHost();
+  $("back-lobby").hidden = !isHost();
+  const all = n === list.length;
+  $("start-game").disabled = !all;
+  $("start-game").textContent = all ? `Start ${g ? g.name : "game"}` : `Waiting for ${list.length - n}…`;
+  $("ready-foot").textContent = isHost() ? "The start button turns on when everyone is ready" : "Waiting for the host to start…";
+  show("s-ready");
+}
+$("ready").onclick = () => {
+  rereading = false;
+  Net.updateMe(code, { readyFor: room.round, seen: Date.now() }).catch(() => toast("Couldn't send. Try again."));
+  render();
+};
+$("reread").onclick = () => { rereading = true; render(); };
+$("start-game").onclick = () => isHost() && Net.updateRoom(code, { phase: "playing" }).catch(() => toast("Couldn't start"));
+$("start-anyway").onclick = () => isHost() && Net.updateRoom(code, { phase: "playing" }).catch(() => toast("Couldn't start"));
+$("back-lobby").onclick = () => isHost() && Net.updateRoom(code, { phase: "lobby" });
+
+// ---------- playing (placeholder) ----------
+function renderPlay(g) {
+  rereading = false;
+  $("play-code").textContent = code;
+  $("play-title").textContent = g ? g.name : "Game";
+  $("play-back").hidden = !isHost();
+  show("s-play");
+}
+$("play-back").onclick = () => isHost() && Net.updateRoom(code, { phase: "lobby" });
+
+if (profile && profile.name) boot();
+</script>
+</body>
+</html>
