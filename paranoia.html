@@ -149,7 +149,7 @@
     <div class="topbar"><a class="back" href="index.html">‹ Game Night</a>
       <button type="button" class="gn-rules-btn" data-rules><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6M9 11h6"/></svg>Rules</button></div>
     <div>
-      <p class="label">Whisper it. Say a name.</p>
+      <p class="label">Read it. Say a name.</p>
       <h1 class="big" style="font-size:46px;color:var(--violet);margin-top:4px">Paranoia</h1>
     </div>
 
@@ -170,7 +170,12 @@
     </div>
 
     <div class="panel">
-      <p class="label">How do people answer?</p>
+      <p class="label">Who answers the question?</p>
+      <div class="opts" id="play-opts">
+        <button type="button" data-play="solo">Solo<small>you read it, you answer it</small></button>
+        <button type="button" data-play="show">Show it<small>show the next player, they answer</small></button>
+      </div>
+      <p class="label" style="margin-top:4px">How do they answer?</p>
       <div class="opts" id="mode-opts">
         <button type="button" data-mode="say">Say it out loud<small>no tapping</small></button>
         <button type="button" data-mode="tap">Say it + tap<small>app shows the name</small></button>
@@ -213,7 +218,7 @@
     </div>
     <div class="qcard center" id="qcard">
       <span class="qpill" id="q-sec">Section</span>
-      <p class="muted" style="font-size:15px">Whisper this to <b id="q-to" style="color:#ffd27a">Name</b></p>
+      <p class="muted" style="font-size:15px" id="q-instr">Read it silently</p>
       <h1 class="big qtext" id="q-text">…</h1>
     </div>
     <button type="button" class="small-btn" id="hide-q"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.2A9 9 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.8M6.1 6.1A17 17 0 0 0 2 12s3.5 7 10 7a9 9 0 0 0 4-.9"/></svg><span id="hide-label">Hide question</span></button>
@@ -341,7 +346,7 @@ const ICONS = {
   "Adult 25+": '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 };
 
-let settings = { players: [], sections: ["Fun", "Curiosity"], mode: "say", skips: 2 };
+let settings = { players: [], sections: ["Fun", "Curiosity"], mode: "say", play: "solo", skips: 2 };
 let used = {};
 let adultOk = false;   // the age check is asked again every time the page is opened
 try {
@@ -387,6 +392,7 @@ function renderSetup() {
   }).join("");
   $("adult-note").style.display = adultOk ? "none" : "";
   document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === settings.mode));
+  document.querySelectorAll("[data-play]").forEach((b) => b.classList.toggle("on", b.dataset.play === settings.play));
   $("s-val").textContent = settings.skips;
   save();
 }
@@ -416,6 +422,7 @@ $("age-yes").onclick = () => {
   renderSetup();
 };
 $("age-no").onclick = () => { $("age").hidden = true; };
+$("play-opts").addEventListener("click", (e) => { const b = e.target.closest("[data-play]"); if (b) { settings.play = b.dataset.play; renderSetup(); } });
 $("mode-opts").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (b) { settings.mode = b.dataset.mode; renderSetup(); } });
 $("s-minus").onclick = () => { settings.skips = Math.max(0, settings.skips - 1); renderSetup(); };
 $("s-plus").onclick = () => { settings.skips = Math.min(5, settings.skips + 1); renderSetup(); };
@@ -440,7 +447,11 @@ function startGame() {
 $("start").onclick = startGame;
 
 const asker = () => settings.players[game.asker];
-const answerer = () => settings.players[(game.asker + 1) % settings.players.length];
+const solo = () => settings.play !== "show";
+// Solo: the reader answers their own question. Show it: the next player answers.
+const answerer = () => solo() ? asker() : settings.players[(game.asker + 1) % settings.players.length];
+const nextAsker = () => settings.players[(game.asker + 1) % settings.players.length];
+const knowers = () => solo() ? asker() : `${asker()} and ${answerer()}`;
 
 function drawQuestion() {
   // pick a section at random from the chosen ones, then an unused question from it
@@ -463,10 +474,13 @@ function nextRound(first) {
   $("pass-round").textContent = `Round ${game.round}`;
   $("pass-name").textContent = asker();
   $("pass-only").textContent = `Only ${asker()} may look. Everyone else, eyes off the screen.`;
-  $("steps").innerHTML = `
-    <div><i>1</i><span>${esc(asker())} reads the question secretly</span></div>
-    <div><i>2</i><span>Whispers it to <b style="color:#ffd27a">${esc(answerer())}</b></span></div>
-    <div><i>3</i><span>${esc(answerer())} says a name out loud</span></div>`;
+  $("steps").innerHTML = solo()
+    ? `<div><i>1</i><span>${esc(asker())} reads the question silently</span></div>
+       <div><i>2</i><span>${esc(asker())} says a name out loud</span></div>
+       <div><i>3</i><span>The named person flips the coin</span></div>`
+    : `<div><i>1</i><span>${esc(asker())} reads the question silently</span></div>
+       <div><i>2</i><span>Shows the phone to <b style="color:#ffd27a">${esc(answerer())}</b> only</span></div>
+       <div><i>3</i><span>${esc(answerer())} says a name out loud</span></div>`;
   $("show-q").textContent = `I'm ${asker()}, show me`;
   show("s-pass");
 }
@@ -475,9 +489,11 @@ $("show-q").onclick = () => renderQuestion();
 
 function renderQuestion() {
   const q = game.q;
-  $("q-only").textContent = `Only ${asker()} looks`;
+  $("q-only").textContent = solo() ? `Only ${asker()} looks` : `Only ${asker()} & ${answerer()} look`;
   $("q-sec").textContent = q.sec;
-  $("q-to").textContent = answerer();
+  $("q-instr").innerHTML = solo()
+    ? `Read it silently, then answer`
+    : `Read it, then show it to <b style="color:#ffd27a">${esc(answerer())}</b> only`;
   $("q-to2").textContent = answerer();
   $("q-to3").textContent = answerer();
   $("q-text").textContent = q.text;
@@ -554,7 +570,7 @@ function showReveal() {
   $("rev-text").textContent = q.text;
   $("rev-answer-wrap").style.display = tap ? "" : "none";
   $("rev-answer").innerHTML = tap ? `${esc(answerer())}'s answer: <b style="color:#ffd27a">${esc(game.named)}</b>` : "";
-  $("next-from-reveal").textContent = `Next round · ${answerer()} asks`;
+  $("next-from-reveal").textContent = `Next round · ${nextAsker()}'s turn`;
   buzz(80);
   show("s-reveal", q.theme);
 }
@@ -563,10 +579,10 @@ function showSecret() {
   game.secrets++;
   $("sec-round").textContent = `Round ${game.round}`;
   $("sec-text").textContent = tap
-    ? `${game.named} will never know why ${answerer()} said their name. Only ${asker()} and ${answerer()} know.`
-    : `Nobody will ever know the question. Only ${asker()} and ${answerer()} know.`;
+    ? `${game.named} will never know why ${answerer()} said their name. Only ${knowers()} ${solo() ? "knows" : "know"}.`
+    : `Nobody will ever know the question. Only ${knowers()} ${solo() ? "knows" : "know"}.`;
   $("secrets").textContent = game.secrets;
-  $("next-from-secret").textContent = `Next round · ${answerer()} asks`;
+  $("next-from-secret").textContent = `Next round · ${nextAsker()}'s turn`;
   show("s-secret", q.theme);
 }
 $("next-from-reveal").onclick = () => nextRound();
