@@ -17,7 +17,7 @@
     :root { --text: #f4eefc; --muted: #b9adc9; --yellow: #e6b85c; --ink: #16101f; --edge: rgba(255,255,255,.14); }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { background: #120b1f; }
-    body { min-height: 100vh; font-family: "Nunito", system-ui, sans-serif; font-weight: 800; color: var(--text); background: linear-gradient(160deg, #120b1f, #3a1238) fixed; -webkit-tap-highlight-color: transparent; }
+    body { min-height: 100vh; font-family: "Nunito", system-ui, sans-serif; font-weight: 800; color: var(--text); background: linear-gradient(160deg, var(--bg1, #120b1f), var(--bg2, #3a1238)) fixed; -webkit-tap-highlight-color: transparent; }
     main { max-width: 460px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 14px) 22px calc(env(safe-area-inset-bottom) + 22px); display: flex; flex-direction: column; gap: 14px; }
     button { font: inherit; color: inherit; border: none; cursor: pointer; background: none; }
     .top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }

@@ -202,7 +202,7 @@ const RULES = {
 
   const css = document.createElement("style");
   css.textContent = `
-  .gn-rules { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; background: linear-gradient(160deg, #120b1f, #2a1238); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .gn-rules { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; background: linear-gradient(160deg, var(--bg1, #120b1f), var(--bg2, #2a1238)); overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .gn-rules[hidden] { display: none; }
   .gn-rules .wrap { width: 100%; max-width: 460px; padding: calc(env(safe-area-inset-top) + 22px) 22px calc(env(safe-area-inset-bottom) + 24px); display: flex; flex-direction: column; gap: 16px; font-family: "Nunito", system-ui, sans-serif; font-weight: 800; color: #f4eefc; animation: gnIn .3s ease both; }
   @keyframes gnIn { from { opacity: 0; transform: translateY(14px); } }

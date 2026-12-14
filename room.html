@@ -18,7 +18,7 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     html { background: #120b1f; }
-    body { min-height: 100vh; font-family: "Nunito", system-ui, sans-serif; font-weight: 800; color: var(--text); background: linear-gradient(160deg, #120b1f, #3a1238) fixed; -webkit-tap-highlight-color: transparent; }
+    body { min-height: 100vh; font-family: "Nunito", system-ui, sans-serif; font-weight: 800; color: var(--text); background: linear-gradient(160deg, var(--bg1, #120b1f), var(--bg2, #3a1238)) fixed; -webkit-tap-highlight-color: transparent; }
     main { max-width: 460px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 14px) 22px calc(env(safe-area-inset-bottom) + 22px); display: flex; flex-direction: column; }
     .screen { display: none; flex: 1; flex-direction: column; gap: 14px; }
     .screen.active { display: flex; animation: inn .3s ease both; }
@@ -1667,7 +1667,7 @@ function rereadInGame() {
   const r = base.online ? { ...base, ...base.online } : base;
   const box = document.createElement("div");
   box.className = "modal"; box.style.alignItems = "stretch"; box.style.padding = "0";
-  box.innerHTML = `<div style="width:100%;max-width:460px;margin:0 auto;overflow:auto;background:linear-gradient(160deg,#120b1f,#2a1238);padding:calc(env(safe-area-inset-top) + 20px) 22px 24px;display:flex;flex-direction:column;gap:14px" role="dialog" aria-modal="true" aria-label="Rules">
+  box.innerHTML = `<div style="width:100%;max-width:460px;margin:0 auto;overflow:auto;background:linear-gradient(160deg,var(--bg1, #120b1f),var(--bg2, #2a1238));padding:calc(env(safe-area-inset-top) + 20px) 22px 24px;display:flex;flex-direction:column;gap:14px" role="dialog" aria-modal="true" aria-label="Rules">
     <p class="label">Rules &amp; how to play</p><h2 class="big" style="font-size:38px;color:var(--accent)">${esc(r.title)}</h2>
     <div class="panel"><p class="label" style="color:var(--accent)">How to play</p><ol class="rules-list">${r.how.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div>
     <div class="panel"><p class="label" style="color:var(--accent)">Rules</p><ul class="rules-list">${r.rules.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>

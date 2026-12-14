@@ -569,6 +569,7 @@ $("confirm").onclick = () => {
 
 /* ================= FINAL ================= */
 function showFinal() {
+  GN.play("win");
   const b = game.booms;
   $("f-info").textContent = `Game over · ${plural(game.round, "round")}`;
   if (settings.mode === "elim") {

@@ -7,7 +7,7 @@
 // ================================================================
 window.GN = (function () {
   const KEY = "gn_settings";
-  const DEFAULTS = { sound: true, vibe: true };
+  const DEFAULTS = { sound: true, vibe: true, theme: "midnight", anim: true };
   let S = { ...DEFAULTS };
   try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
 
@@ -148,5 +148,103 @@ window.GN = (function () {
     setTimeout(() => { c.classList.add("landed"); done && done(); }, D + 150);
   }
 
-  return { get, set, buzz, play, coin, coinSetup, DEFAULTS };
+  // ---------- themes ----------
+  const THEMES = {
+    midnight: { name: "Midnight", bg1: "#120b1f", bg2: "#3a1238", orbs: ["#ff4f7b", "#6f95ff", "#e6b85c"] },
+    neon:     { name: "Neon",     bg1: "#060818", bg2: "#24094f", orbs: ["#00e5ff", "#ff2bd6", "#7c4dff"] },
+    sunset:   { name: "Sunset",   bg1: "#22081a", bg2: "#6e2416", orbs: ["#ff8a3d", "#ff4f7b", "#ffd166"] },
+    ocean:    { name: "Ocean",    bg1: "#031423", bg2: "#0c4257", orbs: ["#34c79a", "#4fc3ff", "#6f95ff"] },
+  };
+  function applyTheme() {
+    const t = THEMES[S.theme] ? S.theme : "midnight";
+    const T = THEMES[t], r = document.documentElement;
+    r.dataset.theme = t;
+    r.style.setProperty("--bg1", T.bg1); r.style.setProperty("--bg2", T.bg2);
+    r.style.setProperty("--orb1", T.orbs[0]); r.style.setProperty("--orb2", T.orbs[1]); r.style.setProperty("--orb3", T.orbs[2]);
+    r.style.background = T.bg1;
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = T.bg1;
+  }
+  applyTheme();
+
+  // ---------- page look: animated background, screen transitions ----------
+  const lookCSS = `
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root) { animation: gnPageOut .22s ease both; }
+  ::view-transition-new(root) { animation: gnPageIn .3s ease both; }
+  @keyframes gnPageOut { to { opacity: 0; transform: scale(.985); } }
+  @keyframes gnPageIn { from { opacity: 0; transform: translateY(10px); } }
+  .screen.active { animation: gnScreenIn .4s cubic-bezier(.2,.8,.2,1) both !important; }
+  @keyframes gnScreenIn { from { opacity: 0; transform: translateX(26px) scale(.985); } }
+  main { position: relative; }
+  .gn-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .gn-bg .orb { position: absolute; width: 75vmax; height: 75vmax; border-radius: 50%; opacity: .22; will-change: transform; }
+  .gn-bg .o1 { left: -30vmax; top: -30vmax; background: radial-gradient(closest-side, var(--orb1), transparent); animation: gnDrift1 22s ease-in-out infinite alternate; }
+  .gn-bg .o2 { right: -35vmax; top: 20vh; background: radial-gradient(closest-side, var(--orb2), transparent); animation: gnDrift2 28s ease-in-out infinite alternate; }
+  .gn-bg .o3 { left: -10vmax; bottom: -45vmax; background: radial-gradient(closest-side, var(--orb3), transparent); opacity: .14; animation: gnDrift3 25s ease-in-out infinite alternate; }
+  @keyframes gnDrift1 { to { transform: translate(28vw, 22vh) scale(1.15); } }
+  @keyframes gnDrift2 { to { transform: translate(-30vw, 18vh) scale(.9); } }
+  @keyframes gnDrift3 { to { transform: translate(22vw, -20vh) scale(1.2); } }
+  .gn-bg .st { position: absolute; border-radius: 50%; background: #fff; opacity: .12; animation: gnTw ease-in-out infinite; }
+  @keyframes gnTw { 50% { opacity: .65; transform: scale(1.5); } }
+  body.p-fun .gn-bg, body.p-curiosity .gn-bg, body.p-spicy .gn-bg, body.p-adult .gn-bg,
+  body.t-fun .gn-bg, body.t-curiosity .gn-bg, body.t-spicy .gn-bg, body.t-adult .gn-bg, body.hot .gn-bg, body.boom .gn-bg { opacity: .45; }
+  @media (prefers-reduced-motion: reduce) { .gn-bg .orb, .gn-bg .st { animation: none; } .screen.active { animation: none !important; } }`;
+  const lk = document.createElement("style"); lk.id = "gn-look-css"; lk.textContent = lookCSS; document.head.appendChild(lk);
+
+  function addBackground() {
+    if (!S.anim || document.querySelector(".gn-bg") || document.documentElement.dataset.nobg !== undefined) return;
+    const bg = document.createElement("div"); bg.className = "gn-bg"; bg.setAttribute("aria-hidden", "true");
+    let h = `<i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i>`;
+    for (let i = 0; i < 26; i++) {
+      const s = (Math.random() * 2 + 1.5).toFixed(1);
+      h += `<i class="st" style="left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 100).toFixed(1)}%;width:${s}px;height:${s}px;animation-duration:${(Math.random() * 4 + 3).toFixed(1)}s;animation-delay:-${(Math.random() * 5).toFixed(1)}s"></i>`;
+    }
+    bg.innerHTML = h;
+    document.body.prepend(bg);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addBackground); else addBackground();
+
+  // ---------- confetti ----------
+  function confetti(power) {
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const cv = document.createElement("canvas"), W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = W * dpr; cv.height = H * dpr;
+    cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999";
+    document.body.appendChild(cv);
+    const c = cv.getContext("2d"); c.scale(dpr, dpr);
+    const cols = ["#e6b85c", "#ff4f7b", "#6f95ff", "#34c79a", "#b49bff", "#ffffff"];
+    const N = power || 140, P = [];
+    for (let i = 0; i < N; i++) {
+      const left = i % 2 === 0;
+      P.push({ x: left ? -10 : W + 10, y: H * (0.55 + Math.random() * 0.2),
+               vx: (left ? 1 : -1) * (4 + Math.random() * 7), vy: -(9 + Math.random() * 9),
+               w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, r: Math.random() * 6, vr: Math.random() * .3 - .15,
+               col: cols[i % cols.length], round: Math.random() < .25 });
+    }
+    const start = performance.now();
+    (function frame(t) {
+      const age = t - start;
+      c.clearRect(0, 0, W, H);
+      P.forEach((p) => {
+        p.vy += 0.32; p.vx *= 0.985; p.vy *= 0.985; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.globalAlpha = Math.max(0, 1 - Math.max(0, age - 2200) / 800);
+        c.fillStyle = p.col;
+        if (p.round) { c.beginPath(); c.arc(0, 0, p.w / 2, 0, 7); c.fill(); }
+        else c.fillRect(-p.w / 2, -p.h / 2 * Math.abs(Math.cos(p.r * 2)), p.w, p.h * Math.abs(Math.cos(p.r * 2)) + 1);
+        c.restore();
+      });
+      if (age < 3000) requestAnimationFrame(frame); else cv.remove();
+    })(start);
+  }
+  // confetti comes with every "win" sound (even with sound off)
+  const playSound = play;
+  function playAll(name) { if (name === "win") confetti(); playSound(name); }
+
+  function setLook(k, v) {
+    set(k, v);
+    if (k === "theme") applyTheme();
+    if (k === "anim") { const b = document.querySelector(".gn-bg"); if (b) b.remove(); if (v) addBackground(); }
+  }
+
+  return { get, set: setLook, buzz, play: playAll, coin, coinSetup, confetti, THEMES, DEFAULTS };
 })();
