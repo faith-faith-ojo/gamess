@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#120b1f" />
+  <title>Player stats · Game Night</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="favicon-64.png" type="image/png" sizes="64x64" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <style>
+    @font-face { font-family: "Bagel Fat One"; src: url(bagel-fat-one.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 800; src: url(nunito-800.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 900; src: url(nunito-900.woff2) format("woff2"); font-display: swap; }
+    :root { --bg1: #120b1f; --bg2: #3a1238; --text: #f4eefc; --muted: #b9adc9; --surface: rgba(255,255,255,.07); --surface2: rgba(255,255,255,.12);
+            --edge: rgba(255,255,255,.14); --yellow: #e6b85c; --pink: #ff4f7b; --mint: #34c79a; --ink: #16101f; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: #120b1f; }
+    body { min-height: 100vh; font-family: "Nunito", system-ui, sans-serif; font-weight: 800; color: var(--text);
+           background: linear-gradient(160deg, var(--bg1), var(--bg2)) fixed; -webkit-tap-highlight-color: transparent; }
+    main { max-width: 460px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;
+           padding: calc(env(safe-area-inset-top) + 18px) 22px calc(env(safe-area-inset-bottom) + 24px); animation: inn .35s ease both; }
+    @keyframes inn { from { opacity: 0; transform: translateY(14px); } }
+    .big { font-family: "Bagel Fat One", "Arial Black", sans-serif; font-weight: 400; line-height: 1.05; }
+    .label { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+    .muted { color: var(--muted); }
+    .back { color: var(--muted); text-decoration: none; font-size: 15px; padding: 10px 0; align-self: flex-start; }
+    .panel { background: var(--surface); border: 1.5px solid var(--edge); border-radius: 20px; padding: 6px 16px; display: flex; flex-direction: column; }
+    .item { display: flex; align-items: center; gap: 14px; min-height: 68px; border-bottom: 1.5px solid var(--edge); }
+    .item:last-child { border-bottom: none; }
+    .item .ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--surface2); font-size: 20px; }
+    .item .t { flex: 1; font-size: 17px; }
+    .item .t small { display: block; font-size: 13px; color: var(--muted); }
+    button { font: inherit; color: inherit; border: none; cursor: pointer; background: none; }
+    .sw { flex: none; position: relative; width: 58px; height: 34px; border-radius: 999px; background: var(--surface2); transition: background .2s; }
+    .sw::after { content: ""; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+    .sw[aria-checked="true"] { background: var(--mint); }
+    .sw[aria-checked="true"]::after { transform: translateX(24px); }
+    .sw:focus-visible, .test:focus-visible, .btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+    .test { min-height: 40px; padding: 0 12px; border-radius: 10px; background: var(--surface2); font-size: 13px; }
+    .themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .themes button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; border-radius: 14px; border: 2px solid transparent; font-size: 13px; }
+    .themes button i { width: 100%; height: 46px; border-radius: 10px; position: relative; overflow: hidden; }
+    .themes button i::after { content: ""; position: absolute; width: 26px; height: 26px; border-radius: 50%; right: -6px; top: -6px; background: var(--o); opacity: .8; filter: blur(4px); }
+    .themes button[aria-checked="true"] { border-color: var(--yellow); background: rgba(230,184,92,.1); color: var(--yellow); }
+    .themes button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+    .btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; border-radius: 18px; font-size: 17px; font-weight: 900; }
+    .btn.danger { background: rgba(255,79,123,.14); color: #ff8aa6; border: 1.5px solid rgba(255,79,123,.4); }
+    .btn.ghost { background: var(--surface2); }
+    .btn.pink { background: var(--pink); color: var(--ink); }
+    .modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(8,4,14,.7); }
+    .modal[hidden] { display: none; }
+    .modal-box { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; padding: 22px 18px calc(env(safe-area-inset-bottom) + 18px); border-radius: 26px; background: #1d1428; border: 1.5px solid var(--edge); }
+    .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%); padding: 12px 18px; border-radius: 14px; background: #2a1d3a; border: 1.5px solid var(--edge); font-size: 15px; }
+    .toast[hidden] { display: none; }
+    .rec { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .rec div { padding: 14px; border-radius: 18px; background: var(--surface); border: 1.5px solid var(--edge); display: flex; flex-direction: column; gap: 4px; }
+    .rec .e { font-size: 24px; }
+    .rec .k { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+    .rec .n { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rec .v { font-size: 13px; color: var(--yellow); }
+    .pcard { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 20px; background: var(--surface); border: 1.5px solid var(--edge); }
+    .pcard .top { display: flex; align-items: center; gap: 12px; }
+    .pcard .top b { flex: 1; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pcard .top span { font-size: 13px; color: var(--muted); }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badges span { padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.08); font-size: 13px; }
+    .empty { text-align: center; color: var(--muted); line-height: 1.5; padding: 30px 10px; }
+  </style>
+  <script src="gn.js"></script>
+  <script src="avatar.js"></script>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">‹ Game Night</a>
+  <h1 class="big" style="font-size:40px">Player stats</h1>
+  <p class="muted" style="font-size:14px;margin-top:-8px">Counted on this phone, from every game you play here.</p>
+  <div id="out"></div>
+  <button type="button" class="btn danger" id="reset" hidden>Reset stats</button>
+</main>
+<div class="modal" id="confirm" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="c-title">
+    <p class="big" id="c-title" style="font-size:26px;text-align:center">Reset all stats?</p>
+    <p class="muted" style="text-align:center;line-height:1.45">Every player's stats on this phone go back to zero.</p>
+    <button class="btn pink" id="c-yes">Yes, reset</button>
+    <button class="btn ghost" id="c-no">Cancel</button>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const times = (n) => n === 1 ? "1 time" : n + " times";
+// what each number means
+const LINES = [
+  ["wins",     "🏆", (n) => `${n} win${n === 1 ? "" : "s"}`],
+  ["mlt",      "👑", (n) => `Most likely to · ${times(n)}`],
+  ["mltChamp", "🥇", (n) => `Most Likely To champion · ${times(n)}`],
+  ["imp",      "🕵️", (n, s) => `Imposter ${times(n)}${s.impWin ? ` · won ${s.impWin}` : ""}`],
+  ["caught",   "🚨", (n) => `Caught as imposter · ${times(n)}`],
+  ["boom",     "💣", (n) => `Blew up · ${times(n)}`],
+  ["out",      "✋", (n) => `Out in Never Have I Ever · ${times(n)}`],
+  ["named",    "🤫", (n) => `Named in Paranoia · ${times(n)}`],
+];
+const RECORDS = [
+  ["wins", "🏆", "Most wins"], ["mlt", "👑", "Most likely to…"], ["impWin", "🕵️", "Best imposter"],
+  ["boom", "💣", "Butterfingers"], ["named", "🤫", "Most named"], ["caught", "🚨", "Worst liar"],
+];
+function render() {
+  const S = GN.stats(), names = Object.keys(S);
+  const me = (GNAvatar.load() || {});
+  if (!names.length) {
+    $("out").innerHTML = `<p class="empty">No stats yet.<br>Play a game and they show up here: wins, who got picked most, who blew up the bomb…</p>`;
+    $("reset").hidden = true; return;
+  }
+  let h = `<p class="label" style="margin:8px 0 10px">Records</p><div class="rec">`;
+  RECORDS.forEach(([k, e, label]) => {
+    const best = Math.max(0, ...names.map((n) => S[n][k] || 0));
+    const who = names.filter((n) => (S[n][k] || 0) === best && best > 0);
+    h += `<div><span class="e" aria-hidden="true">${e}</span><span class="k">${label}</span><span class="n">${who.length ? esc(who.slice(0, 2).join(" & ")) + (who.length > 2 ? " +" + (who.length - 2) : "") : "–"}</span><span class="v">${best ? times(best) : "Nobody yet"}</span></div>`;
+  });
+  h += `</div><p class="label" style="margin:20px 0 10px">Players</p><div style="display:flex;flex-direction:column;gap:10px">`;
+  names.sort((a, b) => (S[b].wins || 0) - (S[a].wins || 0) || (S[b].games || 0) - (S[a].games || 0)).forEach((n) => {
+    const s = S[n];
+    const badges = LINES.filter(([k]) => s[k]).map(([k, e, f]) => `<span>${e} ${esc(f(s[k], s))}</span>`).join("");
+    const av = me.name && me.name.toLowerCase() === n.toLowerCase() ? GNAvatar.svg(me.avatar, 40, n) : `<span style="display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--surface2);font-size:18px">${esc(n[0].toUpperCase())}</span>`;
+    h += `<div class="pcard"><div class="top">${av}<b>${esc(n)}</b><span>${s.games || 0} game${s.games === 1 ? "" : "s"}</span></div>
+      ${badges ? `<div class="badges">${badges}</div>` : `<p class="muted" style="font-size:13px">Nothing special yet 😇</p>`}</div>`;
+  });
+  $("out").innerHTML = h + "</div>";
+  $("reset").hidden = false;
+}
+$("reset").onclick = () => { $("confirm").hidden = false; $("c-no").focus(); };
+$("c-no").onclick = () => ($("confirm").hidden = true);
+$("c-yes").onclick = () => { localStorage.removeItem("gn_stats"); $("confirm").hidden = true; render(); };
+render();
+</script>
+</body>
+</html>

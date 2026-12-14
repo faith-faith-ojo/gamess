@@ -187,7 +187,7 @@ window.GN = (function () {
   .gn-bg .st { position: absolute; border-radius: 50%; background: #fff; opacity: .12; animation: gnTw ease-in-out infinite; }
   @keyframes gnTw { 50% { opacity: .65; transform: scale(1.5); } }
   body.p-fun .gn-bg, body.p-curiosity .gn-bg, body.p-spicy .gn-bg, body.p-adult .gn-bg,
-  body.t-fun .gn-bg, body.t-curiosity .gn-bg, body.t-spicy .gn-bg, body.t-adult .gn-bg, body.hot .gn-bg, body.boom .gn-bg { opacity: .45; }
+  body.t-fun .gn-bg, body.t-curiosity .gn-bg, body.t-spicy .gn-bg, body.t-adult .gn-bg, body.t-mine .gn-bg, body.p-mine .gn-bg, body.hot .gn-bg, body.boom .gn-bg { opacity: .45; }
   @media (prefers-reduced-motion: reduce) { .gn-bg .orb, .gn-bg .st { animation: none; } .screen.active { animation: none !important; } }`;
   const lk = document.createElement("style"); lk.id = "gn-look-css"; lk.textContent = lookCSS; document.head.appendChild(lk);
 
@@ -246,5 +246,119 @@ window.GN = (function () {
     if (k === "anim") { const b = document.querySelector(".gn-bg"); if (b) b.remove(); if (v) addBackground(); }
   }
 
-  return { get, set: setLook, buzz, play: playAll, coin, coinSetup, confetti, THEMES, DEFAULTS };
+  // ---------- your own questions ----------
+  //  saved per game in localStorage "gn_custom_<game>" as a list of lines
+  const applyFns = {};
+  function customGet(game) { try { const l = JSON.parse(localStorage.getItem("gn_custom_" + game) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } }
+  function customSet(game, list) {
+    try { localStorage.setItem("gn_custom_" + game, JSON.stringify(list)); } catch {}
+    (applyFns[game] || []).forEach((f) => { try { f(list); } catch {} });
+  }
+  // a question file registers how to add the custom list into its packs
+  function custom(game, apply) { (applyFns[game] = applyFns[game] || []).push(apply); try { apply(customGet(game)); } catch {} }
+
+  const edCSS = `
+  .gn-ed { position: fixed; inset: 0; z-index: 80; display: flex; justify-content: center; background: linear-gradient(160deg, var(--bg1, #120b1f), var(--bg2, #3a1238)); overflow-y: auto; }
+  .gn-ed-in { width: 100%; max-width: 460px; min-height: 100%; display: flex; flex-direction: column; gap: 14px; padding: calc(env(safe-area-inset-top) + 18px) 22px calc(env(safe-area-inset-bottom) + 22px); color: #f4eefc; font-family: "Nunito", system-ui, sans-serif; font-weight: 800; }
+  .gn-ed h2 { font-family: "Bagel Fat One", "Arial Black", sans-serif; font-weight: 400; font-size: 34px; line-height: 1.05; }
+  .gn-ed .gn-hint { color: #b9adc9; font-size: 14px; line-height: 1.45; }
+  .gn-ed form { display: flex; gap: 8px; }
+  .gn-ed input { flex: 1; min-width: 0; height: 52px; border-radius: 14px; border: 1.5px solid rgba(255,255,255,.18); background: rgba(0,0,0,.25); color: #fff; font: inherit; font-size: 16px; padding: 0 14px; }
+  .gn-ed input:focus { outline: none; border-color: #e6b85c; }
+  .gn-ed form button { flex: none; width: 52px; height: 52px; border-radius: 14px; border: none; background: #e6b85c; color: #16101f; font-size: 26px; cursor: pointer; }
+  .gn-ed ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .gn-ed li { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 14px; border-radius: 14px; background: rgba(255,255,255,.08); font-size: 15px; line-height: 1.35; }
+  .gn-ed li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .gn-ed li small { color: #b9adc9; }
+  .gn-ed li button { flex: none; width: 40px; height: 40px; border-radius: 10px; border: none; background: rgba(255,255,255,.08); color: #b9adc9; font-size: 20px; cursor: pointer; }
+  .gn-ed .gn-empty { text-align: center; color: #b9adc9; font-size: 14px; padding: 18px 0; }
+  .gn-ed .gn-done { min-height: 56px; border-radius: 18px; border: none; background: #e6b85c; color: #16101f; font: inherit; font-size: 18px; font-weight: 900; cursor: pointer; margin-top: auto; }
+  .gn-ed .gn-err { color: #ff8aa6; font-size: 13px; min-height: 16px; }
+  .gn-ed button:focus-visible, .gn-ed input:focus-visible { outline: 3px solid #e6b85c; outline-offset: 2px; }
+  .gn-mine { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; border-radius: 14px; border: 1.5px dashed rgba(255,255,255,.28); background: rgba(255,255,255,.04); color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
+  .gn-mine b { padding: 2px 8px; border-radius: 999px; background: rgba(230,184,92,.2); color: #e6b85c; font-size: 13px; }
+  .gn-mine:focus-visible { outline: 3px solid #e6b85c; outline-offset: 2px; }`;
+  function edStyle() { if (document.getElementById("gn-ed-css")) return; const s = document.createElement("style"); s.id = "gn-ed-css"; s.textContent = edCSS; document.head.appendChild(s); }
+  const escH = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // opens the "your own questions" screen
+  //  o = { title, hint, placeholder, prefix, split (for "word | hint"), onClose }
+  const CFG = {
+    "most-likely-to": { title: "Who is most likely to…", prefix: "Who is most likely to", clean: (t) => t.replace(/\?+$/, "").trim(),
+      hint: "Each line finishes <b>“Who is most likely to…”</b>. They go into the <b>Mine</b> pack.", placeholder: "e.g. be late to their own wedding" },
+    imposter: { title: "Your own words", split: true, clean: (t) => t.split("|").map((x) => x.trim()).filter(Boolean).slice(0, 2).join(" | "),
+      hint: "Type a word, then <b>|</b> and a hint for the imposter. The hint is optional. Example: <b>Pizza | Round</b>. They go into the <b>✏️ Mine</b> category.", placeholder: "Word | hint" },
+    paranoia: { title: "Your own questions",
+      hint: "Write questions that are answered with a <b>name</b>, like <b>“Who here…?”</b>. They go into the <b>Mine</b> section.", placeholder: "e.g. Who here would survive a week without TikTok?" },
+  };
+  function editCustom(game, o) {
+    o = { ...(CFG[game] || {}), ...o };
+    edStyle();
+    const box = document.createElement("div"); box.className = "gn-ed";
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", o.title);
+    box.innerHTML = `<div class="gn-ed-in">
+      <p class="gn-hint" style="letter-spacing:1.5px;text-transform:uppercase;font-size:13px">Your own</p>
+      <h2>${escH(o.title)}</h2>
+      <p class="gn-hint">${o.hint}</p>
+      <form><input maxlength="${o.split ? 60 : 140}" placeholder="${escH(o.placeholder)}" aria-label="New line" autocomplete="off" /><button type="submit" aria-label="Add">+</button></form>
+      <p class="gn-err" role="alert"></p>
+      <ul></ul>
+      <button type="button" class="gn-done">Done</button></div>`;
+    document.body.appendChild(box);
+    const inp = box.querySelector("input"), ul = box.querySelector("ul"), err = box.querySelector(".gn-err");
+    let list = customGet(game);
+    const show = (line) => {
+      if (!o.split) return `<span>${o.prefix ? `<small>${escH(o.prefix)} </small>` : ""}${escH(line)}</span>`;
+      const [w, h] = line.split("|").map((x) => x.trim());
+      return `<span>${escH(w)}${h ? ` <small>· hint: ${escH(h)}</small>` : ` <small>· no hint</small>`}</span>`;
+    };
+    const paint = () => {
+      ul.innerHTML = list.length ? list.map((l, i) => `<li>${show(l)}<button type="button" data-i="${i}" aria-label="Delete">×</button></li>`).join("")
+        : `<li class="gn-empty" style="background:none;display:block">Nothing yet. Add your first one above.</li>`;
+    };
+    paint();
+    box.querySelector("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      let t = inp.value.trim().replace(/\s+/g, " ");
+      if (!t) return;
+      if (o.prefix && t.toLowerCase().startsWith(o.prefix.toLowerCase())) t = t.slice(o.prefix.length).trim();
+      if (o.clean) t = o.clean(t);
+      if (!t) return;
+      if (list.some((x) => x.toLowerCase() === t.toLowerCase())) { err.textContent = "You already added that one."; return; }
+      if (list.length >= 200) { err.textContent = "That's the maximum (200)."; return; }
+      list = [t, ...list]; customSet(game, list); paint(); inp.value = ""; err.textContent = ""; play("pop");
+    });
+    inp.addEventListener("input", () => (err.textContent = ""));
+    ul.addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (!b) return; list.splice(+b.dataset.i, 1); customSet(game, list); paint(); play("tick"); });
+    box.querySelector(".gn-done").onclick = () => { box.remove(); o.onClose && o.onClose(list); };
+    setTimeout(() => inp.focus(), 50);
+  }
+  // the dashed "✏️ Your own …" button text
+  const mineLabel = (game, word) => `✏️ Add your own ${word || "questions"} <b>${customGet(game).length}</b>`;
+
+  // ---------- recently played + player stats ----------
+  function readJSON(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } }
+  function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  // a game started: remember it for the hub and count a game for every player
+  function played(game, players) {
+    if (game) {
+      const r = readJSON("gn_recent", []).filter((x) => x.game !== game);
+      r.unshift({ game, at: Date.now() }); writeJSON("gn_recent", r.slice(0, 6));
+    }
+    (players || []).forEach((p) => stat(p, "games"));
+  }
+  // count something for a player, e.g. GN.stat("Max", "boom")
+  function stat(name, key, n) {
+    if (!name) return;
+    const all = readJSON("gn_stats", {});
+    const id = String(name).trim(); if (!id) return;
+    const k = Object.keys(all).find((x) => x.toLowerCase() === id.toLowerCase()) || id;
+    all[k] = all[k] || {}; all[k][key] = (all[k][key] || 0) + (n || 1);
+    writeJSON("gn_stats", all);
+  }
+  const stats = () => readJSON("gn_stats", {});
+  const recent = () => readJSON("gn_recent", []);
+
+  return { get, set: setLook, buzz, play: playAll, coin, coinSetup, confetti, THEMES, DEFAULTS,
+           custom, customGet, customSet, editCustom, mineLabel, played, stat, stats, recent };
 })();

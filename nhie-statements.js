@@ -94,3 +94,6 @@ const PACKS = {
     "had a crush on someone in this room",
   ],
 };
+
+// your own statements (added on the setup screen, saved on this phone)
+if (window.GN) GN.custom("never-have-i-ever", (l) => { if (l.length) PACKS.Mine = l; else delete PACKS.Mine; });

@@ -66,6 +66,7 @@
     body.t-fun { --accent: #e6b85c; --accent-ink: #1f1608; --soft: #e2d3b4; background: linear-gradient(160deg, #1f1608, #4a3412) fixed; }
     body.t-curiosity { --accent: #b49bff; --accent-ink: #16101f; --soft: #c9bde4; background: linear-gradient(160deg, #120b1f, #3a2266) fixed; }
     body.t-spicy { --accent: #6f95ff; --accent-ink: #0b1430; --soft: #b9c6e8; background: linear-gradient(160deg, #0b1430, #16306a) fixed; }
+    body.t-mine { --accent: #34c79a; --accent-ink: #0b241b; --soft: #bfe8da; background: linear-gradient(160deg, #04161a, #0d4a40) fixed; }
     body.t-adult { --accent: #ff5a68; --accent-ink: #2a0710; --soft: #f3c3ca; background: linear-gradient(160deg, #2a0710, #6b1222) fixed; }
     body[class*="t-"] .muted { color: var(--soft); }
     .btn.accent { background: var(--accent); color: var(--accent-ink); }
@@ -165,6 +166,7 @@
 
     <p class="label" style="margin-top:4px">Sections · pick one or more</p>
     <div class="sections" id="sections"></div>
+    <button type="button" class="gn-mine" id="mine"></button>
     <div class="note" id="adult-note">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ff6b78" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
       <p>Adult 25+ unlocks only after you confirm everyone is 25+ and okay with it.</p>
@@ -339,12 +341,14 @@ const SECTIONS = {
   Curiosity:   { theme: "t-curiosity", color: "#b49bff", text: "Secrets, opinions, who-would" },
   Spicy:       { theme: "t-spicy",     color: "#6f95ff", text: "Flirty, crushes, dating" },
   "Adult 25+": { theme: "t-adult",     color: "#ff6b78", text: "Attraction, kissing, sex" },
+  Mine:        { theme: "t-mine",      color: "#34c79a", text: "Your own questions" },
 };
 const ICONS = {
   Fun: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
   Curiosity: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   Spicy: '<path d="M12 2c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 1-3s0 2 2 2c0-3-1-5 1-8z"/>',
   "Adult 25+": '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  Mine: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/>',
 };
 
 let settings = { players: [], sections: ["Fun", "Curiosity"], mode: "say", play: "solo", skips: 2 };
@@ -372,7 +376,7 @@ function save() {
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const rand = (n) => Math.floor(Math.random() * n);
 function setTheme(t) {
-  document.body.classList.remove("t-fun", "t-curiosity", "t-spicy", "t-adult");
+  document.body.classList.remove("t-fun", "t-curiosity", "t-spicy", "t-adult", "t-mine");
   if (t) document.body.classList.add(t);
 }
 function show(id, theme) { setTheme(theme); document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id)); window.scrollTo(0, 0); }
@@ -383,7 +387,8 @@ function renderSetup() {
   $("player-count").textContent = `Players (${settings.players.length})`;
   $("chips").innerHTML = settings.players.map((p, i) =>
     `<span class="chip">${esc(p)}<button type="button" data-del="${i}" aria-label="Remove ${esc(p)}">×</button></span>`).join("");
-  $("sections").innerHTML = Object.entries(SECTIONS).map(([name, s]) => {
+  $("mine").innerHTML = GN.mineLabel("paranoia");
+  $("sections").innerHTML = Object.entries(SECTIONS).filter(([name]) => PARANOIA[name]).map(([name, s]) => {
     const on = settings.sections.includes(name);
     const locked = name === "Adult 25+" && !adultOk;
     const count = PARANOIA[name].length;
@@ -397,6 +402,17 @@ function renderSetup() {
   $("s-val").textContent = settings.skips;
   save();
 }
+$("mine").onclick = () => GN.editCustom("paranoia", {
+  title: "Your own questions",
+  hint: "Write questions that are answered with a <b>name</b>, like <b>“Who here…?”</b>. They go into the <b>Mine</b> section.",
+  placeholder: "e.g. Who here would survive a week without TikTok?",
+  onClose: (l) => {
+    settings.sections = settings.sections.filter((s) => PARANOIA[s]);
+    if (l.length && !settings.sections.includes("Mine")) settings.sections.push("Mine");
+    if (!settings.sections.length) settings.sections = ["Fun"];
+    renderSetup();
+  },
+});
 $("add-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const name = $("name-input").value.trim();
@@ -435,6 +451,7 @@ function startGame() {
   if (settings.players.length < 3) { $("setup-error").textContent = "You need at least 3 players."; show("s-setup"); return; }
   if (!settings.sections.length) { $("setup-error").textContent = "Pick at least one section."; show("s-setup"); return; }
   $("setup-error").textContent = "";
+  GN.played("paranoia", settings.players);
   game = {
     round: 0,
     asker: rand(settings.players.length),
@@ -555,6 +572,7 @@ $("coin-btn").onclick = () => {
   if (flipping) return;
   flipping = true;
   const heads = Math.random() < .5;
+  if (game.named) GN.stat(game.named, "named");
   $("coin-hint").textContent = "…";
   GN.coin($("coin"), heads, () => {
     $("coin-hint").textContent = heads ? "Heads!" : "Tails!";

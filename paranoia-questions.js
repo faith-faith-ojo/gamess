@@ -177,3 +177,6 @@ const PARANOIA = {
     "Who here would you want to get a love bite from?",
   ],
 };
+
+// your own questions (added on the setup screen, saved on this phone)
+if (window.GN) GN.custom("paranoia", (l) => { if (l.length) PARANOIA.Mine = l; else delete PARANOIA.Mine; });

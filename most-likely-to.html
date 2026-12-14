@@ -145,6 +145,7 @@
     <div class="panel">
       <p class="label">Question pack</p>
       <div class="packs" id="packs"></div>
+      <button type="button" class="gn-mine" id="mine"></button>
     </div>
     <div class="panel">
       <div class="row">
@@ -291,11 +292,19 @@ function renderSetup() {
   $("player-count").textContent = `Players (${settings.players.length})`;
   $("chips").innerHTML = settings.players.map((p, i) =>
     `<span class="chip">${esc(p)}<button type="button" data-del="${i}" aria-label="Remove ${esc(p)}">×</button></span>`).join("");
+  if (!MLT_PACKS[settings.pack]) settings.pack = Object.keys(MLT_PACKS)[0];
+  $("mine").innerHTML = GN.mineLabel("most-likely-to");
   $("packs").innerHTML = Object.keys(MLT_PACKS).map((k) =>
     `<button type="button" data-pack="${esc(k)}" class="${k === settings.pack ? "on" : ""} ${k.includes("18") ? "spicy" : ""}">${esc(k)}</button>`).join("");
   $("q-val").textContent = settings.count;
   save();
 }
+$("mine").onclick = () => GN.editCustom("most-likely-to", {
+  title: "Who is most likely to…", prefix: "Who is most likely to", clean: (t) => t.replace(/\?+$/, "").trim(),
+  hint: "Each line finishes <b>“Who is most likely to…”</b>. They go into the <b>Mine</b> pack.",
+  placeholder: "e.g. be late to their own wedding",
+  onClose: (l) => { if (l.length) settings.pack = "Mine"; renderSetup(); },
+});
 $("add-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const name = $("name-input").value.trim();
@@ -322,7 +331,9 @@ let game = null;
 function startGame() {
   if (settings.players.length < 3) { $("setup-error").textContent = "You need at least 3 players."; show("s-setup"); return; }
   $("setup-error").textContent = "";
+  GN.played("most-likely-to", settings.players);
   game = {
+    total: Math.min(settings.count, (MLT_PACKS[settings.pack] || []).length || settings.count),
     n: 0,
     question: "",
     votes: {},
@@ -346,12 +357,12 @@ function drawQuestion() {
 
 function nextQuestion() {
   GN.play("card");
-  if (game.n >= settings.count) return showFinal();
+  if (game.n >= game.total) return showFinal();
   game.n++;
   game.question = drawQuestion();
   game.votes = Object.fromEntries(settings.players.map((p) => [p, 0]));
-  $("q-count").textContent = `Question ${game.n} of ${settings.count}`;
-  $("q-bar").style.width = `${(game.n / settings.count) * 100}%`;
+  $("q-count").textContent = `Question ${game.n} of ${game.total}`;
+  $("q-bar").style.width = `${(game.n / game.total) * 100}%`;
   $("pack-pill").textContent = settings.pack;
   $("question").textContent = game.question + "?";
   show("s-question");
@@ -391,14 +402,14 @@ $("clear-votes").onclick = () => { Object.keys(game.votes).forEach((k) => (game.
 
 /* ================= RESULT ================= */
 $("reveal").onclick = () => {
-  GN.play("reveal");
   if (totalVotes() !== settings.players.length) return;
+  GN.play("reveal");
   const max = Math.max(...Object.values(game.votes));
   const top = settings.players.filter((p) => game.votes[p] === max);
-  top.forEach((p) => { game.picked[p]++; game.won[p].push(game.question); });
+  top.forEach((p) => { game.picked[p]++; game.won[p].push(game.question); GN.stat(p, "mlt"); });
   buzz([60, 40, 60]);
 
-  $("r-count").textContent = `Question ${game.n} of ${settings.count}`;
+  $("r-count").textContent = `Question ${game.n} of ${game.total}`;
   $("r-intro").textContent = top.length > 1 ? "It's a tie!" : "The group has spoken";
   $("r-name").textContent = nameList(top);
   $("r-text").textContent = `${top.length > 1 ? "are" : "is"} most likely to ${game.question}`;
@@ -408,7 +419,7 @@ $("reveal").onclick = () => {
     .sort((a, b) => game.votes[b] - game.votes[a])
     .map((p) => `<div class="bar ${game.votes[p] === max ? "top" : ""}"><span>${esc(p)}</span>
       <div class="track"><div class="fill" style="width:${(game.votes[p] / max) * 100}%"></div></div><b>${game.votes[p]}</b></div>`).join("");
-  $("next-q").textContent = game.n >= settings.count ? "See the verdict" : "Next question";
+  $("next-q").textContent = game.n >= game.total ? "See the verdict" : "Next question";
   show("s-result");
 };
 $("next-q").onclick = nextQuestion;
@@ -419,7 +430,8 @@ function showFinal() {
   const order = settings.players.slice().sort((a, b) => game.picked[b] - game.picked[a]);
   const best = game.picked[order[0]];
   const champs = order.filter((p) => game.picked[p] === best && best > 0);
-  $("f-info").textContent = `Game over · ${plural(settings.count, "question")}`;
+  champs.forEach((p) => GN.stat(p, "mltChamp"));
+  $("f-info").textContent = `Game over · ${plural(game.total, "question")}`;
   $("f-name").textContent = champs.length ? nameList(champs) : "Nobody";
   $("f-times").textContent = champs.length ? `Picked ${plural(best, "time")}` : "";
   const qs = champs.length === 1 ? game.won[champs[0]] : [];

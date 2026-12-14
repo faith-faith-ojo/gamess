@@ -119,6 +119,19 @@
       padding: 4px 9px; border-radius: 999px; background: var(--yellow); color: #16101f;
     }
 
+    .recent { display: flex; flex-direction: column; gap: 10px; margin-bottom: -10px; }
+    .recent[hidden] { display: none; }
+    .recent-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+    .recent-row a { flex: none; display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px 0 6px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--edge); color: var(--text); text-decoration: none; font-size: 14px; }
+    .recent-row a i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-style: normal; font-size: 18px; background: linear-gradient(135deg, var(--c1), var(--c2)); }
+    .recent-row a small { color: var(--muted); font-size: 12px; }
+    .recent-row a:focus-visible, .stats-link:focus-visible, .fav:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+    .cwrap { position: relative; }
+    .fav { position: absolute; top: 8px; right: 8px; z-index: 2; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: none; background: transparent; color: rgba(255,255,255,.35); font-size: 20px; cursor: pointer; }
+    .fav[aria-pressed="true"] { color: var(--yellow); }
+    .fav:active { transform: scale(1.25); }
+    .info h2 { padding-right: 30px; }
+    .stats-link { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 18px; border-radius: 18px; background: var(--surface); border: 1.5px solid var(--edge); color: var(--text); text-decoration: none; font-size: 16px; }
     footer { text-align: center; color: var(--muted); font-size: 13px; }
 
     .online { display: flex; flex-direction: column; gap: 10px; }
@@ -188,6 +201,11 @@
       To add a new game: copy one <a class="card"> block, change the link,
       emoji, colors (--c1 / --c2), name, text and tags.
     -->
+    <section class="recent" id="recent" aria-label="Recently played" hidden>
+      <p class="online-title">Recently played</p>
+      <div class="recent-row" id="recent-row"></div>
+    </section>
+
     <section class="games" aria-label="Games">
 
       <!-- Truth or Dare: lives in its own repo, truth-or-dare.html opens it inside Game Night -->
@@ -258,7 +276,8 @@
 
     </section>
 
-    <footer>More games coming 🎉</footer>
+    <a class="stats-link" href="stats.html"><span aria-hidden="true">📊</span> Player stats &amp; records <span aria-hidden="true" style="margin-left:auto;color:var(--yellow)">›</span></a>
+    <footer>More games coming 🎉 · ⭐ a game to keep it at the top</footer>
   </main>
 
   <script>
@@ -282,6 +301,45 @@
         l.classList.add("new");
         document.getElementById("me-label").textContent = "Make your character";
         document.getElementById("me-hi").textContent = "Welcome!";
+      }
+    })();
+
+    // favorites (⭐) + recently played
+    (function () {
+      const games = document.querySelector(".games");
+      const cards = [...games.querySelectorAll("a.card")];
+      let favs = []; try { favs = JSON.parse(localStorage.getItem("gn_favs") || "[]"); } catch {}
+      const info = {};
+      cards.forEach((c, i) => {
+        const href = c.getAttribute("href"), name = c.querySelector("h2").textContent, art = c.querySelector(".art");
+        info[href.replace(".html", "")] = { href, name, emoji: art.textContent.trim(), c1: art.style.getPropertyValue("--c1"), c2: art.style.getPropertyValue("--c2") };
+        const w = document.createElement("div"); w.className = "cwrap"; w.dataset.order = i;
+        c.parentNode.insertBefore(w, c); w.appendChild(c);
+        const b = document.createElement("button"); b.type = "button"; b.className = "fav"; b.textContent = "★";
+        b.setAttribute("aria-label", "Favorite " + name);
+        w.appendChild(b);
+        b.onclick = () => {
+          favs = favs.includes(href) ? favs.filter((x) => x !== href) : [...favs, href];
+          try { localStorage.setItem("gn_favs", JSON.stringify(favs)); } catch {}
+          GN.play("pop"); sortCards();
+        };
+      });
+      function sortCards() {
+        const ws = [...games.querySelectorAll(".cwrap")];
+        ws.forEach((w) => w.querySelector(".fav").setAttribute("aria-pressed", favs.includes(w.querySelector("a").getAttribute("href"))));
+        ws.sort((a, b) => {
+          const fa = favs.includes(a.querySelector("a").getAttribute("href")) ? 0 : 1, fb = favs.includes(b.querySelector("a").getAttribute("href")) ? 0 : 1;
+          return fa - fb || a.dataset.order - b.dataset.order;
+        }).forEach((w) => games.appendChild(w));
+      }
+      sortCards();
+      const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
+      const rec = GN.recent().filter((r) => info[r.game]).slice(0, 4);
+      if (rec.length) {
+        const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        document.getElementById("recent-row").innerHTML = rec.map((r) => { const g = info[r.game];
+          return `<a href="${g.href}" style="--c1:${g.c1};--c2:${g.c2}"><i aria-hidden="true">${g.emoji}</i><span>${esc(g.name)}<br><small>${ago(r.at)}</small></span></a>`; }).join("");
+        document.getElementById("recent").hidden = false;
       }
     })();
   </script>

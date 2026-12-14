@@ -138,6 +138,7 @@
     <div class="panel">
       <p class="label">Pack</p>
       <div class="packs" id="packs"></div>
+      <button type="button" class="gn-mine" id="mine"></button>
     </div>
 
     <div class="panel">
@@ -282,11 +283,19 @@ function renderSetup() {
   $("player-count").textContent = `Players (${settings.players.length})`;
   $("chips").innerHTML = settings.players.map((p, i) =>
     `<span class="chip">${esc(p)}<button type="button" data-del="${i}" aria-label="Remove ${esc(p)}">×</button></span>`).join("");
+  if (!PACKS[settings.pack]) settings.pack = Object.keys(PACKS)[0];
+  $("mine").innerHTML = GN.mineLabel("never-have-i-ever", "statements");
   $("packs").innerHTML = Object.keys(PACKS).map((k) =>
     `<button type="button" data-pack="${esc(k)}" class="${k === settings.pack ? "on" : ""} ${k.includes("18") ? "spicy" : ""}">${esc(k)}</button>`).join("");
   $("f-val").textContent = settings.fingers;
   save();
 }
+$("mine").onclick = () => GN.editCustom("never-have-i-ever", {
+  title: "Never have I ever…", prefix: "Never have I ever",
+  hint: "Each line finishes the sentence <b>“Never have I ever…”</b>. They go into the <b>Mine</b> pack. Inside jokes welcome.",
+  placeholder: "e.g. fallen asleep on the bus",
+  onClose: (l) => { if (l.length) settings.pack = "Mine"; renderSetup(); },
+});
 $("add-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const name = $("name-input").value.trim();
@@ -313,6 +322,7 @@ let game = null;
 function startGame() {
   if (settings.players.length < 2) { $("setup-error").textContent = "You need at least 2 players."; show("s-setup"); return; }
   $("setup-error").textContent = "";
+  GN.played("never-have-i-ever", settings.players);
   game = {
     fingers: Object.fromEntries(settings.players.map((p) => [p, settings.fingers])),
     picked: new Set(),
@@ -385,6 +395,7 @@ $("next").onclick = () => {
 };
 
 function showOut(names) {
+  names.forEach((p) => GN.stat(p, "out"));
   GN.play("lose");
   buzz([120, 60, 120]);
   $("out-round").textContent = `Round ${game.round}`;
@@ -409,6 +420,7 @@ function showFinal() {
     winners = game.outOrder.filter((o) => o.round === lastRound).map((o) => o.name);
     info = "Went out together in the last round";
   }
+  winners.forEach((p) => GN.stat(p, "wins"));
   $("final-info").textContent = `Game over · ${plural(game.round, "statement")}`;
   $("winner").textContent = nameList(winners);
   $("winner-info").textContent = info;

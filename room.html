@@ -155,6 +155,7 @@
     body.p-curiosity { --accent: #b49bff; background: linear-gradient(160deg, #120b1f, #3a2266) fixed; }
     body.p-spicy { --accent: #6f95ff; background: linear-gradient(160deg, #0b1430, #16306a) fixed; }
     body.p-adult { --accent: #ff5a68; background: linear-gradient(160deg, #2a0710, #6b1222) fixed; }
+    body.p-mine { --accent: #34c79a; background: linear-gradient(160deg, #04161a, #0d4a40) fixed; }
     .sec-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .sec-opts button { min-height: 52px; border-radius: 14px; background: var(--surface2); border: 2px solid transparent; font-size: 15px; color: var(--c); }
     .sec-opts button[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
@@ -234,6 +235,7 @@
     <div class="panel" id="imp-settings" hidden>
       <p class="label">Category</p>
       <div class="opts" id="imp-cats" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
+      <button type="button" class="gn-mine" data-mine="imposter"></button>
       <div style="display:flex;justify-content:space-between;align-items:center"><span>Imposters</span>
         <div class="stepper"><button type="button" id="imp-iminus" aria-label="Fewer imposters">−</button><b id="imp-icount">1</b><button type="button" id="imp-iplus" aria-label="More imposters">+</button></div></div>
       <div style="display:flex;justify-content:space-between;align-items:center"><span>Talk time</span>
@@ -244,6 +246,7 @@
     <div class="panel" id="mlt-settings" hidden>
       <p class="label">Question pack</p>
       <div class="opts" id="mlt-packs"></div>
+      <button type="button" class="gn-mine" data-mine="most-likely-to"></button>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span>Questions</span>
         <div class="stepper"><button type="button" id="mlt-minus" aria-label="Fewer questions">−</button><b id="mlt-count">10</b><button type="button" id="mlt-plus" aria-label="More questions">+</button></div>
@@ -259,6 +262,7 @@
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center"><span>Skips per player</span>
         <div class="stepper"><button type="button" id="par-sminus" aria-label="Fewer skips">−</button><b id="par-skips">2</b><button type="button" id="par-splus" aria-label="More skips">+</button></div></div>
+      <button type="button" class="gn-mine" data-mine="paranoia"></button>
     </div>
     <div class="panel" id="guest-wait" style="align-items:center;text-align:center">
       <p class="muted" id="guest-text">Waiting for the host to pick a game…</p>
@@ -617,7 +621,7 @@ let me = null, code = null, room = undefined, players = [], unsubs = [], beat = 
 function show(id) {
   if (screenNow === id) return;
   screenNow = id;
-  if (id !== "s-par") document.body.classList.remove("p-fun", "p-curiosity", "p-spicy", "p-adult");
+  if (id !== "s-par") document.body.classList.remove("p-fun", "p-curiosity", "p-spicy", "p-adult", "p-mine");
   document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
   window.scrollTo(0, 0);
 }
@@ -899,6 +903,7 @@ $("back-lobby").onclick = () => isHost() && Net.updateRoom(code, { phase: "lobby
 // ---------- playing (placeholder) ----------
 function renderPlay(g) {
   rereading = false;
+  once("played-" + room.round, () => GN.played(null, sorted().map((p) => p.name)));
   if (room.game === "most-likely-to" && room.g && room.g.q) return renderMLT();
   if (room.game === "imposter" && room.g && room.g.stage && room.g.players) return renderIMP();
   if (room.game === "paranoia" && room.g && room.g.answerer) return renderPAR();
@@ -917,6 +922,7 @@ const IMP_TIMES = [60, 90, 120, 180, 240, 300, 420, 600];
 const fmt = (t) => Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
 const maxImps = () => Math.max(1, Math.floor((players.length - 1) / 2));
 function renderSettings() {
+  document.querySelectorAll("[data-mine]").forEach((b) => (b.innerHTML = GN.mineLabel(b.dataset.mine, b.dataset.mine === "imposter" ? "words" : "questions")));
   renderImpSettings();
   renderParSettings();
   const show = room.game === "most-likely-to";
@@ -928,6 +934,19 @@ function renderSettings() {
     `<button type="button" data-pack="${esc(k)}" aria-pressed="${k === pack}" class="${k.includes("18") ? "spicy" : ""}">${esc(k)}</button>`).join("");
   $("mlt-count").textContent = st.count || 10;
 }
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-mine]"); if (!b || !isHost()) return;
+  const game = b.dataset.mine;
+  GN.editCustom(game, { onClose: (l) => {
+    if (game === "most-likely-to" && l.length) saveSettings({ pack: "Mine" });
+    else if (game === "imposter" && l.length) saveSettings({ cat: "Mine" });
+    else if (game === "paranoia") {
+      let secs = curSettings().secs.filter((x) => PARANOIA[x]);
+      if (l.length && !secs.includes("Mine")) secs = [...secs, "Mine"];
+      saveSettings({ secs: secs.length ? secs : ["Fun"] });
+    } else renderSettings();
+  } });
+});
 // keep the newest settings locally, so two quick taps don't overwrite each other
 let mySettings = null, settingsAt = 0;
 const curSettings = () => ({ pack: "Funny", count: 10, cat: "Random", imps: 1, talk: 180, hints: true, secs: ["Fun", "Curiosity"], play: "solo", skips: 2, ...(room.settings || {}), ...(Date.now() - settingsAt < 3000 ? mySettings : {}) });
@@ -1112,6 +1131,11 @@ function renderIMP() {
     if (isHost() && !impGameWord) impLoadGame();
     if (isHost() && !G.guess) impWatchGuess();
   } else if (G.stage === "end") {
+    once("istat-" + key, () => {
+      const R0 = G.reveal || { imposters: [] };
+      R0.imposters.forEach((u) => { GN.stat(pname(u), "imp"); if (G.outcome !== "imposterWin") GN.stat(pname(u), "caught"); if (G.outcome !== "civilians") { GN.stat(pname(u), "impWin"); GN.stat(pname(u), "wins"); } });
+      if (G.outcome === "civilians") (G.players || []).filter((u) => !R0.imposters.includes(u)).forEach((u) => GN.stat(pname(u), "wins"));
+    });
     $("imp-top").textContent = `Round ${G.n} · result`;
     impSub("imp-end");
     const R = G.reveal || { imposters: [], word: "?", cat: "" };
@@ -1276,7 +1300,7 @@ function mltNewGame() {
   const st = room.settings || {};
   const pack = MLT_PACKS[st.pack] ? st.pack : "Funny";
   const d = mltDraw(pack, []);
-  return { stage: "vote", step: 1, n: 1, total: st.count || 10, pack, q: d.text, used: d.used, tally: {}, winners: [], scores: {}, won: {} };
+  return { stage: "vote", step: 1, n: 1, total: Math.min(st.count || 10, MLT_PACKS[pack].length), pack, q: d.text, used: d.used, tally: {}, winners: [], scores: {}, won: {} };
 }
 const mltKey = () => `${room.round}-${room.g.step}`;
 let myPick = null, pickFor = null, tallying = false;
@@ -1318,7 +1342,7 @@ function renderMLT() {
     // the host counts automatically once every online player voted
     if (isHost() && waitingFor === 0) mltTally();
   } else if (G.stage === "result") {
-    once("mres-" + mltKey(), () => GN.play("reveal"));
+    once("mres-" + mltKey(), () => { GN.play("reveal"); (G.winners || []).forEach((u) => GN.stat(pname(u), "mlt")); });
     mltSub("mlt-result");
     const winners = G.winners.map((u) => list.find((p) => p.uid === u) || { name: "?", avatar: {} });
     const max = Math.max(0, ...Object.values(G.tally));
@@ -1340,6 +1364,7 @@ function renderMLT() {
     const order = list.slice().sort((a, b) => (G.scores[b.uid] || 0) - (G.scores[a.uid] || 0));
     const best = order.length ? G.scores[order[0].uid] || 0 : 0;
     const champs = best > 0 ? order.filter((p) => (G.scores[p.uid] || 0) === best) : [];
+    once("mchamp-" + room.round, () => champs.forEach((p) => GN.stat(p.name, "mltChamp")));
     $("mlt-champ-av").innerHTML = champs.map((p) => A.svg(p.avatar, 76, p.name)).join("");
     $("mlt-champ").textContent = champs.length ? names(champs.map((p) => p.name)) : "Nobody";
     $("mlt-champ-times").textContent = champs.length ? `Picked ${best} time${best === 1 ? "" : "s"}` : "";
@@ -1408,7 +1433,7 @@ $("mlt-lobby").onclick = () => isHost() && Net.updateRoom(code, { phase: "lobby"
 //  secrets/{asker}, secrets/{answerer}: { key, q, sec }      secrets/_game (host): { key, q, sec }
 //  The answerer sends their pick (or a skip) as a secret vote; the named player taps "flip"; the host flips.
 // =====================================================================
-const PAR_SECS = { "Fun": ["#e6b85c", "p-fun"], "Curiosity": ["#b49bff", "p-curiosity"], "Spicy": ["#6f95ff", "p-spicy"], "Adult 25+": ["#ff5a68", "p-adult"] };
+const PAR_SECS = { "Fun": ["#e6b85c", "p-fun"], "Curiosity": ["#b49bff", "p-curiosity"], "Spicy": ["#6f95ff", "p-spicy"], "Adult 25+": ["#ff5a68", "p-adult"], "Mine": ["#34c79a", "p-mine"] };
 const parKey = () => `${room.round}-${room.g.n}`;
 let parSec = null, parSecKey = null, parPick = null, parPickFor = null, parBusy = false, parAnimFor = null, parAnimating = false;
 
@@ -1417,7 +1442,7 @@ function renderParSettings() {
   $("par-settings").hidden = !show;
   if (!show) return;
   const st = curSettings();
-  $("par-secs").innerHTML = Object.keys(PAR_SECS).map((s) =>
+  $("par-secs").innerHTML = Object.keys(PAR_SECS).filter((s) => PARANOIA[s]).map((s) =>
     `<button type="button" data-psec="${esc(s)}" style="--c:${PAR_SECS[s][0]}" aria-pressed="${st.secs.includes(s)}">${esc(s)}</button>`).join("");
   document.querySelectorAll("[data-pplay]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.pplay === st.play));
   $("par-skips").textContent = st.skips;
@@ -1491,7 +1516,7 @@ function parSub(id) { ["par-ask", "par-wait", "par-coin", "par-res"].forEach((x)
 function renderPAR() {
   const G = room.g, key = parKey(), list = sorted();
   const theme = PAR_SECS[G.sec] || PAR_SECS.Fun;
-  document.body.classList.remove("p-fun", "p-curiosity", "p-spicy", "p-adult");
+  document.body.classList.remove("p-fun", "p-curiosity", "p-spicy", "p-adult", "p-mine");
   document.body.classList.add(theme[1]);
   $("par-sec").textContent = G.sec;
   $("par-top").textContent = `Turn ${G.turn}`;
@@ -1553,6 +1578,7 @@ function renderPAR() {
   } else if (G.stage === "result") {
     parSub("par-res");
     const heads = G.coin === "heads";
+    once("pstat-" + key, () => GN.stat(pname(G.named), "named"));
     const face = $("par-res-coin");
     const finish = () => {
       $("par-res-title").textContent = heads ? "Heads! 😱" : "Tails… 🔒";

@@ -85,3 +85,6 @@ const MLT_PACKS = {
     "lie about their body count",
   ],
 };
+
+// your own questions (added on the setup screen, saved on this phone)
+if (window.GN) GN.custom("most-likely-to", (l) => { if (l.length) MLT_PACKS.Mine = l; else delete MLT_PACKS.Mine; });

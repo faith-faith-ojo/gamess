@@ -62,3 +62,10 @@ const HP_PENALTIES = [
   "{name}: do 5 push-ups.",
   "{name}: act like a chicken for 10 seconds.",
 ];
+
+// your own categories (added on the setup screen, saved on this phone)
+let HP_MINE = [];
+if (window.GN) GN.custom("hot-potato", (l) => {
+  for (let i = HP_CATEGORIES.length - 1; i >= 0; i--) if (HP_MINE.includes(HP_CATEGORIES[i])) HP_CATEGORIES.splice(i, 1);
+  HP_MINE = l.filter((c) => !HP_CATEGORIES.includes(c)); HP_MINE.slice().reverse().forEach((c) => HP_CATEGORIES.unshift(c));
+});

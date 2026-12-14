@@ -128,3 +128,9 @@ const CATEGORIES = {
     ],
   },
 };
+
+// your own words (added on the setup screen, saved on this phone).  "Word | hint"
+if (window.GN) GN.custom("imposter", (l) => {
+  if (!l.length) { delete CATEGORIES.Mine; return; }
+  CATEGORIES.Mine = { emoji: "✏️", words: l.map((x) => { const [w, h] = x.split("|").map((s) => s.trim()); return { w, h: h || "No hint this time" }; }) };
+});

@@ -181,6 +181,7 @@
       </div>
       <p class="muted" style="font-size:13px;margin-top:-6px">Tap to turn a category on or off.</p>
       <div class="cats" id="cats"></div>
+      <button type="button" class="gn-mine" id="mine"></button>
       <div class="row">
         <span style="font-size:15px;color:var(--pink-text)">Spicy 18+ categories</span>
         <label class="switch"><input type="checkbox" id="spicy" aria-label="Spicy 18+ categories" /><i></i></label>
@@ -401,6 +402,7 @@ function renderSetup() {
   $("player-count").textContent = `Players (${settings.players.length})`;
   $("chips").innerHTML = settings.players.map((p, i) =>
     `<span class="chip">${esc(p)}<button type="button" data-del="${i}" aria-label="Remove ${esc(p)}">×</button></span>`).join("");
+  $("mine").innerHTML = GN.mineLabel("hot-potato", "categories");
   $("cats").innerHTML = allCats().map((c) =>
     `<button type="button" data-cat="${esc(c)}" aria-pressed="${!settings.off.includes(c)}" class="${settings.off.includes(c) ? "" : "on"} ${HP_SPICY.includes(c) ? "spicy" : ""}">${esc(c)}</button>`).join("");
   $("cat-count").textContent = `${activeCats().length} of ${allCats().length} on`;
@@ -413,6 +415,12 @@ function renderSetup() {
   $("rounds-label").textContent = `${settings.rounds} rounds`;
   save();
 }
+$("mine").onclick = () => GN.editCustom("hot-potato", {
+  title: "Your own categories", prefix: "Name a",
+  hint: "Each line finishes <b>“Name a…”</b>. They show up at the top of the list.",
+  placeholder: "e.g. Rapper from Berlin",
+  onClose: () => renderSetup(),
+});
 $("add-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const name = $("name-input").value.trim();
@@ -448,6 +456,7 @@ function startGame() {
   if (settings.players.length < 2) { $("setup-error").textContent = "You need at least 2 players."; show("s-setup"); return; }
   if (!activeCats().length) { $("setup-error").textContent = "Turn on at least one category."; show("s-setup"); return; }
   $("setup-error").textContent = "";
+  GN.played("hot-potato", settings.players);
   game = {
     round: 0,
     booms: Object.fromEntries(settings.players.map((p) => [p, 0])),
@@ -560,7 +569,7 @@ $("who").addEventListener("click", (e) => {
 
 $("confirm").onclick = () => {
   if (!loser) return;
-  game.booms[loser]++;
+  game.booms[loser]++; GN.stat(loser, "boom");
   if (settings.mode === "elim") game.out.push(loser);
   game.starter = settings.mode === "elim" ? alive()[rand(alive().length)] : loser;   // loser starts next round
   const done = settings.mode === "points" ? game.round >= settings.rounds : alive().length <= 1;
@@ -574,6 +583,7 @@ function showFinal() {
   $("f-info").textContent = `Game over · ${plural(game.round, "round")}`;
   if (settings.mode === "elim") {
     const winner = alive()[0];
+    if (winner) GN.stat(winner, "wins");
     $("f-title").textContent = "Last one standing";
     $("f-name").textContent = winner || "Nobody";
     $("f-sub").textContent = "Survived every bomb";
@@ -587,6 +597,7 @@ function showFinal() {
     const order = settings.players.slice().sort((x, y) => b[x] - b[y]);
     const min = b[order[0]], max = b[order[order.length - 1]];
     const best = order.filter((p) => b[p] === min);
+    best.forEach((p) => GN.stat(p, "wins"));
     const worst = order.filter((p) => b[p] === max);
     $("f-title").textContent = "Coolest under pressure";
     $("f-name").textContent = nameList(best);

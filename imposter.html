@@ -204,6 +204,7 @@
     <div class="panel">
       <p class="label">Category</p>
       <div class="cats" id="cats"></div>
+      <button type="button" class="gn-mine" id="mine"></button>
     </div>
 
     <p class="error" id="setup-error" role="alert"></p>
@@ -344,6 +345,8 @@ function renderSetup() {
   $("imp-count").textContent = settings.imposters;
   $("time-val").textContent = fmt(settings.time);
   $("hints").checked = settings.hints;
+  if (settings.cat !== "Random" && !CATEGORIES[settings.cat]) settings.cat = "Random";
+  $("mine").innerHTML = GN.mineLabel("imposter", "words");
   const names = [...Object.keys(CATEGORIES), "Random"];
   $("cats").innerHTML = names.map((c) =>
     `<button type="button" data-cat="${c}" class="${settings.cat === c ? "on" : ""}">${c === "Random" ? "🎲" : CATEGORIES[c].emoji} ${c}</button>`
@@ -351,6 +354,13 @@ function renderSetup() {
   save();
 }
 
+$("mine").onclick = () => GN.editCustom("imposter", {
+  title: "Your own words", split: true,
+  hint: "Type a word, then <b>|</b> and a hint for the imposter. The hint is optional. Example: <b>Pizza | Round</b>. They go into the <b>✏️ Mine</b> category.",
+  placeholder: "Word | hint",
+  clean: (t) => t.split("|").map((x) => x.trim()).filter(Boolean).slice(0, 2).join(" | "),
+  onClose: (l) => { if (l.length) settings.cat = "Mine"; renderSetup(); },
+});
 $("add-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const name = $("name-input").value.trim();
@@ -406,6 +416,7 @@ function startRound() {
     return;
   }
   $("setup-error").textContent = "";
+  GN.played("imposter", settings.players);
   const w = pickWord();
   const imposters = shuffle(settings.players).slice(0, settings.imposters);
   round = {
@@ -599,6 +610,10 @@ function finish(outcome) {
   if (outcome === "civilians") civilians.forEach((p) => (gained[p] = 1));
   Object.entries(gained).forEach(([p, n]) => (scores[p] = (scores[p] || 0) + n));
   save();
+  if (["imposterWin", "imposterGuess", "civilians"].includes(outcome)) {
+    round.imposters.forEach((p) => { GN.stat(p, "imp"); if (outcome !== "imposterWin") GN.stat(p, "caught"); if (outcome !== "civilians") { GN.stat(p, "impWin"); GN.stat(p, "wins"); } });
+    if (outcome === "civilians") civilians.forEach((p) => GN.stat(p, "wins"));
+  }
 
   const msg = {
     imposterWin: "The imposter wins! 😈",
