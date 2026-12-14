@@ -55,13 +55,34 @@
     .modal-box { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; padding: 22px 18px calc(env(safe-area-inset-bottom) + 18px); border-radius: 26px; background: #1d1428; border: 1.5px solid var(--edge); }
     .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%); padding: 12px 18px; border-radius: 14px; background: #2a1d3a; border: 1.5px solid var(--edge); font-size: 15px; }
     .toast[hidden] { display: none; }
+    .prof { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 20px; background: var(--surface); border: 1.5px solid var(--edge); }
+    .prof b { display: block; font-size: 20px; }
+    .prof small { color: var(--muted); font-size: 13px; }
+    .prof a { margin-left: auto; padding: 10px 14px; border-radius: 12px; background: var(--surface2); color: var(--text); text-decoration: none; font-size: 14px; white-space: nowrap; }
+    .vol { display: flex; align-items: center; gap: 12px; min-height: 60px; border-bottom: 1.5px solid var(--edge); }
+    .vol span { font-size: 18px; width: 24px; text-align: center; }
+    .vol input { flex: 1; accent-color: var(--yellow); height: 30px; }
+    .vol b { width: 44px; text-align: right; font-size: 14px; color: var(--muted); }
+    .data { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+    .data div { padding: 12px 8px; border-radius: 14px; background: rgba(0,0,0,.2); text-align: center; }
+    .data b { display: block; font-size: 22px; color: var(--yellow); }
+    .data span { font-size: 12px; color: var(--muted); }
+    .clear { display: flex; align-items: center; gap: 12px; min-height: 58px; width: 100%; border-bottom: 1.5px solid var(--edge); text-align: left; font-size: 16px; }
+    .clear:last-child { border-bottom: none; }
+    .clear small { display: block; font-size: 13px; color: var(--muted); }
+    .clear .go { margin-left: auto; color: var(--muted); font-size: 22px; }
+    .clear:focus-visible, .prof a:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+    .about { text-align: center; color: var(--muted); font-size: 13px; line-height: 1.6; }
   </style>
   <script src="gn.js"></script>
+  <script src="avatar.js"></script>
 </head>
 <body>
 <main>
   <a class="back" href="index.html">‹ Game Night</a>
   <h1 class="big" style="font-size:44px">Settings</h1>
+
+  <div class="prof" id="prof"></div>
 
   <p class="label">Sound &amp; feel</p>
   <div class="panel">
@@ -71,69 +92,195 @@
       <button type="button" class="test" id="sound-test">Test</button>
       <button type="button" class="sw" id="sound" role="switch" aria-labelledby="sound-l"></button>
     </div>
+    <div class="vol"><span aria-hidden="true">🔈</span><input type="range" id="volume" min="0" max="100" step="5" aria-label="Volume" /><b id="vol-val">80%</b></div>
     <div class="item">
       <span class="ic" aria-hidden="true">📳</span>
-      <span class="t" id="vibe-l">Vibration<small>Buzz when it's your turn (Android)</small></span>
+      <span class="t" id="vibe-l">Vibration<small>Buzz when it's your turn (Android only)</small></span>
       <button type="button" class="test" id="vibe-test">Test</button>
       <button type="button" class="sw" id="vibe" role="switch" aria-labelledby="vibe-l"></button>
     </div>
   </div>
 
   <p class="label">Look</p>
-  <div class="panel" style="padding:16px;gap:14px">
+  <div class="panel" style="padding:16px 16px 6px;gap:6px">
     <div class="themes" id="themes" role="radiogroup" aria-label="Theme"></div>
-    <div class="item" style="min-height:52px;border-bottom:none">
+    <div class="item">
       <span class="ic" aria-hidden="true">✨</span>
       <span class="t" id="anim-l">Animated background<small>Floating lights and stars</small></span>
       <button type="button" class="sw" id="anim" role="switch" aria-labelledby="anim-l"></button>
     </div>
+    <div class="item">
+      <span class="ic" aria-hidden="true">🎉</span>
+      <span class="t" id="confetti-l">Confetti on wins<small>A burst of confetti when someone wins</small></span>
+      <button type="button" class="sw" id="confetti" role="switch" aria-labelledby="confetti-l"></button>
+    </div>
+    <div class="item">
+      <span class="ic" aria-hidden="true">🧘</span>
+      <span class="t" id="calm-l">Calm mode<small>Fewer animations. Easier on the eyes and on older phones</small></span>
+      <button type="button" class="sw" id="calm" role="switch" aria-labelledby="calm-l"></button>
+    </div>
+    <div class="item">
+      <span class="ic" aria-hidden="true">🔠</span>
+      <span class="t" id="big-l">Bigger text<small>Makes everything a bit larger</small></span>
+      <button type="button" class="sw" id="big" role="switch" aria-labelledby="big-l"></button>
+    </div>
   </div>
 
-  <p class="label">Data</p>
-  <div class="panel" style="padding:16px;gap:10px">
-    <p class="muted" style="font-size:14px;line-height:1.45">Removes your players, scores, game settings and your character from this phone. Your Truth or Dare account is not touched.</p>
-    <button type="button" class="btn danger" id="reset">Reset all data</button>
+  <p class="label">Gameplay</p>
+  <div class="panel">
+    <div class="item">
+      <span class="ic" aria-hidden="true">📖</span>
+      <span class="t" id="rules-l">Show rules before every game<small>Turn off when everyone already knows the games</small></span>
+      <button type="button" class="sw" id="rules" role="switch" aria-labelledby="rules-l"></button>
+    </div>
+    <div class="item">
+      <span class="ic" aria-hidden="true">☀️</span>
+      <span class="t" id="awake-l">Keep screen on during games<small>The phone won't go dark while you play</small></span>
+      <button type="button" class="sw" id="awake" role="switch" aria-labelledby="awake-l"></button>
+    </div>
   </div>
-  <p class="muted" style="font-size:12px;text-align:center;margin-top:auto">Settings are saved on this phone only.</p>
+
+  <p class="label">Online rooms</p>
+  <div class="panel">
+    <div class="item">
+      <span class="ic" aria-hidden="true">😂</span>
+      <span class="t" id="reacts-l">Reaction button<small>The 😀 button for flying emoji in rooms</small></span>
+      <button type="button" class="sw" id="reacts" role="switch" aria-labelledby="reacts-l"></button>
+    </div>
+  </div>
+
+  <p class="label">Your data on this phone</p>
+  <div class="panel" style="padding:16px 16px 6px">
+    <div class="data" id="data"></div>
+    <div style="margin-top:6px">
+    <button type="button" class="clear" id="c-stats"><span class="ic" aria-hidden="true">📊</span><span>Clear player stats<small>Wins, records, badges</small></span><span class="go" aria-hidden="true">›</span></button>
+    <button type="button" class="clear" id="c-mine"><span class="ic" aria-hidden="true">✏️</span><span>Delete my own questions<small>From all 5 games</small></span><span class="go" aria-hidden="true">›</span></button>
+    <button type="button" class="clear" id="c-players"><span class="ic" aria-hidden="true">👥</span><span>Clear saved players<small>The names you added in the games</small></span><span class="go" aria-hidden="true">›</span></button>
+    <button type="button" class="clear" id="c-all"><span class="ic" aria-hidden="true">🗑️</span><span>Reset everything<small>Back to how it was on day one</small></span><span class="go" aria-hidden="true">›</span></button>
+    </div>
+  </div>
+
+  <p class="label">App</p>
+  <div class="panel">
+    <button type="button" class="clear" id="install"><span class="ic" aria-hidden="true">📲</span><span>Install Game Night<small>Put it on your home screen like a real app</small></span><span class="go" aria-hidden="true">›</span></button>
+    <button type="button" class="clear" id="update"><span class="ic" aria-hidden="true">🔄</span><span>Get the latest version<small>Use this after you upload an update</small></span><span class="go" aria-hidden="true">›</span></button>
+    <button type="button" class="clear" id="share"><span class="ic" aria-hidden="true">📤</span><span>Share Game Night<small>Send the link to your friends</small></span><span class="go" aria-hidden="true">›</span></button>
+  </div>
+
+  <p class="about">Game Night v<span id="ver"></span> · made by Faith 🌙<br>Settings are saved on this phone only.</p>
 </main>
 
 <div class="modal" id="confirm" hidden>
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="c-title">
-    <p class="big" id="c-title" style="font-size:26px;text-align:center">Reset everything?</p>
-    <p class="muted" style="text-align:center;line-height:1.45">Players, scores, settings and your character will be deleted from this phone. This can't be undone.</p>
-    <button class="btn pink" id="c-yes">Yes, reset</button>
+    <p class="big" id="c-title" style="font-size:26px;text-align:center">Are you sure?</p>
+    <p class="muted" id="c-text" style="text-align:center;line-height:1.45"></p>
+    <button class="btn pink" id="c-yes">Yes, delete</button>
     <button class="btn ghost" id="c-no">Cancel</button>
+  </div>
+</div>
+<div class="modal" id="ios" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="ios-title">
+    <p class="big" id="ios-title" style="font-size:26px;text-align:center">Add to Home Screen</p>
+    <p class="muted" id="ios-text" style="line-height:1.6"></p>
+    <button class="btn ghost" id="ios-ok">Got it</button>
   </div>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const GAMES = ["truth-or-dare", "imposter", "never-have-i-ever", "most-likely-to", "hot-potato", "paranoia"];
+const CUSTOM = ["imposter", "never-have-i-ever", "most-likely-to", "hot-potato", "paranoia"];
+const SWITCHES = ["sound", "vibe", "anim", "confetti", "calm", "big", "awake", "reacts"];
+function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), 2400); }
+const rulesOn = () => GAMES.every((g) => !localStorage.getItem("gn_rules_skip_" + g));
+const count = (k) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return Array.isArray(v) ? v.length : v ? Object.keys(v).length : 0; } catch { return 0; } };
+
 function paint() {
-  $("anim").setAttribute("aria-checked", GN.get("anim"));
+  SWITCHES.forEach((k) => $(k).setAttribute("aria-checked", !!GN.get(k)));
+  $("rules").setAttribute("aria-checked", rulesOn());
+  $("volume").value = GN.get("volume"); $("vol-val").textContent = GN.get("volume") + "%";
+  $("volume").disabled = !GN.get("sound");
   $("themes").innerHTML = Object.entries(GN.THEMES).map(([k, t]) =>
     `<button type="button" role="radio" data-theme="${k}" aria-checked="${GN.get("theme") === k}"><i style="background:linear-gradient(160deg,${t.bg1},${t.bg2});--o:${t.orbs[0]}"></i>${t.name}</button>`).join("");
-  $("sound").setAttribute("aria-checked", GN.get("sound"));
-  $("vibe").setAttribute("aria-checked", GN.get("vibe"));
+  const p = GNAvatar.load();
+  $("prof").innerHTML = p && p.name
+    ? `${GNAvatar.svg(p.avatar, 56, p.name)}<span><b>${esc(p.name)}</b><small>Your character for online rooms</small></span><a href="character.html?back=settings.html">Edit</a>`
+    : `<span style="font-size:34px" aria-hidden="true">🙂</span><span><b>No character yet</b><small>Needed for online rooms</small></span><a href="character.html?back=settings.html">Make one</a>`;
+  const mine = CUSTOM.reduce((n, g) => n + count("gn_custom_" + g), 0);
+  $("data").innerHTML = `<div><b>${count("gn_players")}</b><span>saved players</span></div><div><b>${mine}</b><span>own questions</span></div><div><b>${count("gn_stats")}</b><span>players with stats</span></div>`;
+  $("ver").textContent = GN.VERSION;
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  $("install").querySelector("small").textContent = standalone ? "Already installed ✓" : "Put it on your home screen like a real app";
 }
-function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), 2200); }
-$("themes").addEventListener("click", (e) => { const b = e.target.closest("[data-theme]"); if (!b) return; GN.set("theme", b.dataset.theme); GN.play("pop"); paint(); });
-$("anim").onclick = () => { GN.set("anim", !GN.get("anim")); paint(); };
-$("sound").onclick = () => { GN.set("sound", !GN.get("sound")); paint(); GN.play("pop"); };
-$("vibe").onclick = () => { GN.set("vibe", !GN.get("vibe")); paint(); GN.buzz(60); };
+
+SWITCHES.forEach((k) => ($(k).onclick = () => {
+  GN.set(k, !GN.get(k)); paint();
+  if (k === "sound" && GN.get("sound")) GN.play("pop");
+  if (k === "vibe") GN.buzz(60);
+  if (k === "confetti" && GN.get("confetti")) GN.confetti(60);
+  if (k === "awake" && GN.get("awake") && !("wakeLock" in navigator)) toast("This browser can't keep the screen on");
+}));
+$("rules").onclick = () => {
+  const on = !rulesOn();
+  GAMES.forEach((g) => on ? localStorage.removeItem("gn_rules_skip_" + g) : localStorage.setItem("gn_rules_skip_" + g, "1"));
+  paint(); toast(on ? "Rules show before every game" : "Rules only when you tap the Rules button");
+};
+$("volume").oninput = (e) => { GN.set("volume", +e.target.value); $("vol-val").textContent = e.target.value + "%"; };
+$("volume").onchange = () => GN.play("lock");
 $("sound-test").onclick = () => { if (!GN.get("sound")) return toast("Sound is off"); GN.play("win"); };
 $("vibe-test").onclick = () => {
   if (!GN.get("vibe")) return toast("Vibration is off");
   if (!navigator.vibrate) return toast("This phone doesn't support vibration (iPhones don't)");
   GN.buzz([90, 60, 90]);
 };
-$("reset").onclick = () => { $("confirm").hidden = false; $("c-no").focus(); };
+$("themes").addEventListener("click", (e) => { const b = e.target.closest("[data-theme]"); if (!b) return; GN.set("theme", b.dataset.theme); GN.play("pop"); paint(); });
+
+// ---- data ----
+let pending = null;
+function ask(title, text, fn) { $("c-title").textContent = title; $("c-text").textContent = text; pending = fn; $("confirm").hidden = false; $("c-no").focus(); }
 $("c-no").onclick = () => ($("confirm").hidden = true);
 $("confirm").addEventListener("click", (e) => { if (e.target.id === "confirm") $("confirm").hidden = true; });
-$("c-yes").onclick = () => {
+$("c-yes").onclick = () => { $("confirm").hidden = true; if (pending) pending(); paint(); };
+$("c-stats").onclick = () => ask("Clear stats?", "All wins, records and badges on this phone go back to zero.", () => { localStorage.removeItem("gn_stats"); toast("Stats cleared"); });
+$("c-mine").onclick = () => ask("Delete your questions?", "Your own questions and words in all games are deleted.", () => { CUSTOM.forEach((g) => localStorage.removeItem("gn_custom_" + g)); toast("Your questions were deleted"); });
+$("c-players").onclick = () => ask("Clear players?", "The saved player names in all games are removed.", () => {
+  Object.keys(localStorage).filter((k) => k === "gn_players" || ["gn_imposter", "gn_nhie", "gn_mlt", "gn_hotpotato", "gn_paranoia"].includes(k)).forEach((k) => localStorage.removeItem(k));
+  toast("Players cleared");
+});
+$("c-all").onclick = () => ask("Reset everything?", "Players, scores, stats, your questions, settings and your character are deleted from this phone. Your Truth or Dare account is not touched.", () => {
   Object.keys(localStorage).filter((k) => k.startsWith("gn_")).forEach((k) => localStorage.removeItem(k));
-  GN.set("sound", GN.get("sound")); GN.set("vibe", GN.get("vibe"));   // keep these two switches
-  $("confirm").hidden = true; toast("All data reset");
+  location.reload();
+});
+
+// ---- app ----
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; });
+$("install").onclick = async () => {
+  if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) return toast("Game Night is already installed");
+  if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; if (r.outcome === "accepted") toast("Installed 🎉"); return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  $("ios-text").innerHTML = ios
+    ? "1. Open this page in <b>Safari</b><br>2. Tap the <b>Share</b> button (square with an arrow)<br>3. Scroll down → tap <b>Add to Home Screen</b><br>4. Tap <b>Add</b>"
+    : "1. Tap the browser menu <b>⋮</b> (top right)<br>2. Tap <b>Install app</b> or <b>Add to Home screen</b><br>3. Tap <b>Install</b>";
+  $("ios").hidden = false;
+};
+$("ios-ok").onclick = () => ($("ios").hidden = true);
+$("update").onclick = async () => {
+  toast("Getting the latest version…");
+  try {
+    if ("caches" in window) { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); }
+    if (navigator.serviceWorker) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map((r) => r.update().catch(() => {}))); }
+  } catch {}
+  setTimeout(() => location.reload(), 700);
+};
+$("share").onclick = async () => {
+  const url = new URL("index.html", location.href).href;
+  try {
+    if (navigator.share) await navigator.share({ title: "Game Night", text: "Party games on one phone or everyone's phone 🎉", url });
+    else { await navigator.clipboard.writeText(url); toast("Link copied!"); }
+  } catch {}
 };
 paint();
 </script>

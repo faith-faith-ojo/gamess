@@ -639,7 +639,7 @@ let me = null, code = null, room = undefined, players = [], unsubs = [], beat = 
 function show(id) {
   if (screenNow === id) return;
   screenNow = id;
-  $("react").hidden = !["s-lobby", "s-ready", "s-mlt", "s-imp", "s-par"].includes(id);
+  $("react").hidden = !GN.get("reacts") || !["s-lobby", "s-ready", "s-mlt", "s-imp", "s-par"].includes(id);
   $("react-list").hidden = true; $("react-btn").setAttribute("aria-expanded", "false");
   if (id !== "s-par") document.body.classList.remove("p-fun", "p-curiosity", "p-spicy", "p-adult", "p-mine");
   document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));

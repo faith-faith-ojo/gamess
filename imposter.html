@@ -328,7 +328,7 @@ function beep() {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     [0, .25, .5].forEach((t) => {
       const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = 880; g.gain.value = .15;
+      o.frequency.value = 880; g.gain.value = .15 * GN.vol();
       o.connect(g); g.connect(ctx.destination);
       o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .15);
     });

@@ -7,7 +7,7 @@
 // ================================================================
 window.GN = (function () {
   const KEY = "gn_settings";
-  const DEFAULTS = { sound: true, vibe: true, theme: "midnight", anim: true };
+  const DEFAULTS = { sound: true, volume: 80, vibe: true, theme: "midnight", anim: true, confetti: true, calm: false, big: false, awake: true, reacts: true };
   let S = { ...DEFAULTS };
   try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
 
@@ -29,6 +29,13 @@ window.GN = (function () {
   // phones only allow sound after the first touch
   ["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, () => { if (S.sound) audio(); }, { capture: true, passive: true }));
 
+  let master = null;
+  function out(a) {
+    if (!master || master.context !== a) { master = a.createGain(); master.connect(a.destination); }
+    master.gain.value = Math.max(0, Math.min(100, S.volume)) / 100 * 1.25;
+    return master;
+  }
+  const vol = () => Math.max(0, Math.min(100, S.volume)) / 100;
   function tone(a, freq, start, dur, { type = "sine", vol = 0.15, to = null } = {}) {
     const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + start;
     o.type = type; o.frequency.setValueAtTime(freq, t);
@@ -36,7 +43,7 @@ window.GN = (function () {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(out(a)); o.start(t); o.stop(t + dur + 0.02);
   }
   function noise(a, start, dur, { vol = 0.4, from = 2000, to = 200, type = "lowpass", q = 1 } = {}) {
     const len = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
@@ -45,7 +52,7 @@ window.GN = (function () {
     const f = a.createBiquadFilter(), t = a.currentTime + start; f.type = type; f.Q.value = q;
     f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
     const g = a.createGain(); g.gain.value = vol;
-    src.connect(f); f.connect(g); g.connect(a.destination); src.start(t);
+    src.connect(f); f.connect(g); g.connect(out(a)); src.start(t);
   }
   const SOUNDS = {
     tap:    (a) => tone(a, 520, 0, 0.05, { vol: 0.05 }),
@@ -161,10 +168,17 @@ window.GN = (function () {
     r.dataset.theme = t;
     r.style.setProperty("--bg1", T.bg1); r.style.setProperty("--bg2", T.bg2);
     r.style.setProperty("--orb1", T.orbs[0]); r.style.setProperty("--orb2", T.orbs[1]); r.style.setProperty("--orb3", T.orbs[2]);
-    r.style.background = T.bg1;
+    r.style.background = `linear-gradient(160deg, ${T.bg1}, ${T.bg2}) fixed ${T.bg1}`;
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = T.bg1;
   }
   applyTheme();
+  // calm mode (fewer animations) and bigger text
+  function applyFlags() {
+    const r = document.documentElement;
+    if (S.calm) r.dataset.calm = ""; else delete r.dataset.calm;
+    if (S.big) r.dataset.big = ""; else delete r.dataset.big;
+  }
+  applyFlags();
 
   // ---------- page look: animated background, screen transitions ----------
   const lookCSS = `
@@ -188,11 +202,13 @@ window.GN = (function () {
   @keyframes gnTw { 50% { opacity: .65; transform: scale(1.5); } }
   body.p-fun .gn-bg, body.p-curiosity .gn-bg, body.p-spicy .gn-bg, body.p-adult .gn-bg,
   body.t-fun .gn-bg, body.t-curiosity .gn-bg, body.t-spicy .gn-bg, body.t-adult .gn-bg, body.t-mine .gn-bg, body.p-mine .gn-bg, body.hot .gn-bg, body.boom .gn-bg { opacity: .45; }
+  html[data-calm] *, html[data-calm] *::before, html[data-calm] *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; }
+  html[data-big] main { zoom: 1.12; width: calc(100vw / 1.12); }
   @media (prefers-reduced-motion: reduce) { .gn-bg .orb, .gn-bg .st { animation: none; } .screen.active { animation: none !important; } }`;
   const lk = document.createElement("style"); lk.id = "gn-look-css"; lk.textContent = lookCSS; document.head.appendChild(lk);
 
   function addBackground() {
-    if (!S.anim || document.querySelector(".gn-bg") || document.documentElement.dataset.nobg !== undefined) return;
+    if (!S.anim || S.calm || document.querySelector(".gn-bg") || document.documentElement.dataset.nobg !== undefined) return;
     const bg = document.createElement("div"); bg.className = "gn-bg"; bg.setAttribute("aria-hidden", "true");
     let h = `<i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i>`;
     for (let i = 0; i < 26; i++) {
@@ -238,13 +254,28 @@ window.GN = (function () {
   }
   // confetti comes with every "win" sound (even with sound off)
   const playSound = play;
-  function playAll(name) { if (name === "win") confetti(); playSound(name); }
+  function playAll(name) { if (name === "win" && S.confetti && !S.calm) confetti(); playSound(name); }
 
   function setLook(k, v) {
     set(k, v);
     if (k === "theme") applyTheme();
+    if (k === "calm" || k === "big") applyFlags();
+    if (k === "calm") { const b = document.querySelector(".gn-bg"); if (b && v) b.remove(); if (!v) addBackground(); }
     if (k === "anim") { const b = document.querySelector(".gn-bg"); if (b) b.remove(); if (v) addBackground(); }
   }
+
+  // ---------- keep the screen on during games ----------
+  let lock = null;
+  async function wake() {
+    if (!S.awake || !document.body || !("wakeLock" in navigator)) return;
+    const isGame = document.body.dataset.game || /room\.html/.test(location.pathname);
+    if (!isGame || document.hidden || lock) return;
+    try { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => (lock = null)); } catch {}
+  }
+  document.addEventListener("visibilitychange", wake);
+  document.addEventListener("pointerdown", wake, { passive: true });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wake); else wake();
+  const VERSION = "2.5";
 
   // ---------- your own questions ----------
   //  saved per game in localStorage "gn_custom_<game>" as a list of lines
@@ -281,6 +312,7 @@ window.GN = (function () {
   function edStyle() { if (document.getElementById("gn-ed-css")) return; const s = document.createElement("style"); s.id = "gn-ed-css"; s.textContent = edCSS; document.head.appendChild(s); }
   const escH = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+  edStyle();   // the dashed "✏️ Add your own" button needs these styles right away
   // opens the "your own questions" screen
   //  o = { title, hint, placeholder, prefix, split (for "word | hint"), onClose }
   const CFG = {
@@ -359,6 +391,6 @@ window.GN = (function () {
   const stats = () => readJSON("gn_stats", {});
   const recent = () => readJSON("gn_recent", []);
 
-  return { get, set: setLook, buzz, play: playAll, coin, coinSetup, confetti, THEMES, DEFAULTS,
+  return { VERSION, vol, get, set: setLook, buzz, play: playAll, coin, coinSetup, confetti, THEMES, DEFAULTS,
            custom, customGet, customSet, editCustom, mineLabel, played, stat, stats, recent };
 })();
