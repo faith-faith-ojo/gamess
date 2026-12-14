@@ -47,8 +47,11 @@ function newCode() {
   return c;
 }
 
+// every document gets an "expireAt" time 12 h ahead. With the TTL policies in Firebase
+// (see README) old rooms then delete themselves.
+const exp = () => F.Timestamp.fromMillis(Date.now() + 12 * 3600e3);
 function playerData(profile, extra) {
-  return { name: profile.name.slice(0, 14), avatar: profile.avatar, seen: Date.now(), ...extra };
+  return { name: profile.name.slice(0, 14), avatar: profile.avatar, seen: Date.now(), expireAt: exp(), ...extra };
 }
 
 async function createRoom(profile) {
@@ -84,15 +87,15 @@ function watchPlayers(code, cb) {
   return F.onSnapshot(F.collection(db, "rooms", code, "players"), { includeMetadataChanges: true },
     (qs) => cb(qs.docs.map((d) => ({ uid: d.id, ...d.data() })), !qs.metadata.fromCache), () => cb([], false));
 }
-const updateRoom = (code, patch) => F.updateDoc(roomRef(code), patch);
+const updateRoom = (code, patch) => F.updateDoc(roomRef(code), { ...patch, expireAt: exp() });
 const updateMe = (code, patch) => F.updateDoc(playerRef(code, uid()), patch);
 const removePlayer = (code, id) => F.deleteDoc(playerRef(code, id));
 const deleteRoom = (code) => F.deleteDoc(roomRef(code));
 const takeHost = (code) => F.updateDoc(roomRef(code), { host: uid() });
 // votes: you write only your own; only the host can read them all (see firestore.rules)
-const setVote = (code, data) => F.setDoc(F.doc(db, "rooms", code, "votes", uid()), data);
+const setVote = (code, data) => F.setDoc(F.doc(db, "rooms", code, "votes", uid()), { ...data, expireAt: exp() });
 // secrets: the host writes each player's secret role; you can only read your own (see firestore.rules)
-const setSecret = (code, id, data) => F.setDoc(F.doc(db, "rooms", code, "secrets", id), data);
+const setSecret = (code, id, data) => F.setDoc(F.doc(db, "rooms", code, "secrets", id), { ...data, expireAt: exp() });
 async function getSecret(code, id) {
   const snap = await F.getDoc(F.doc(db, "rooms", code, "secrets", id || uid()));
   return snap.exists() ? snap.data() : null;
@@ -102,4 +105,12 @@ async function getVotes(code) {
   return qs.docs.map((d) => ({ uid: d.id, ...d.data() }));
 }
 
-export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost, setVote, getVotes, setSecret, getSecret };
+// the last person leaves: remove the secrets and your own vote too (the host may do that)
+async function cleanRoom(code) {
+  try {
+    const qs = await F.getDocs(F.collection(db, "rooms", code, "secrets"));
+    await Promise.all(qs.docs.map((d) => F.deleteDoc(d.ref)));
+  } catch {}
+  try { await F.deleteDoc(F.doc(db, "rooms", code, "votes", uid())); } catch {}
+}
+export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost, setVote, getVotes, setSecret, getSecret, cleanRoom };

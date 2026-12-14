@@ -99,7 +99,7 @@ let tab = "face";
 
 // come back to where we came from (?back=paranoia.html)
 const back = new URLSearchParams(location.search).get("back");
-if (back && /^[a-z0-9-]+\.html$/i.test(back)) $("back").href = back;
+if (back && /^(?:[a-z0-9-]+\.html|room\.html\?room=[A-Z0-9]{4})$/i.test(back)) $("back").href = back;
 
 function renderPreview(pop) {
   $("preview").innerHTML = A.svg(me.avatar, 170, (me.name || "Your") + " character");
