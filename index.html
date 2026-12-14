@@ -131,12 +131,15 @@
     .me { display: flex; justify-content: space-between; align-items: center; min-height: 48px; margin-bottom: -18px; }
     .me-btn { display: flex; align-items: center; gap: 8px; padding: 4px 14px 4px 4px; border-radius: 999px; background: rgba(255,255,255,.1); color: var(--text); text-decoration: none; font-size: 14px; }
     .me-btn.new { padding: 0 16px; min-height: 44px; background: var(--yellow); color: #16101f; }
+    .gear { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.1); color: var(--text); }
+    .gear:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
     .me-btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
+  <script src="gn.js"></script>
 </head>
 <body>
   <div class="stars" aria-hidden="true">
@@ -152,7 +155,10 @@
   <main>
     <div class="me" id="me">
       <span id="me-hi" style="font-size:14px;color:var(--muted)"></span>
-      <a href="character.html" id="me-link" class="me-btn"><span id="me-av"></span><span id="me-label">Edit</span></a>
+      <span style="display:flex;align-items:center;gap:8px">
+        <a href="character.html" id="me-link" class="me-btn"><span id="me-av"></span><span id="me-label">Edit</span></a>
+        <a href="settings.html" class="gear" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
+      </span>
     </div>
     <header>
       <div class="moon" aria-hidden="true">🌙</div>

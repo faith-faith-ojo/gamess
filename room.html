@@ -168,6 +168,7 @@
     @keyframes pspin { 0% { transform: rotateY(0) translateY(0); } 40% { transform: rotateY(900deg) translateY(-50px); } 100% { transform: rotateY(1800deg) translateY(0); } }
     .center-col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
   </style>
+  <script src="gn.js"></script>
 </head>
 <body>
 <main>
@@ -516,7 +517,7 @@
       <div style="display:flex;align-items:center;gap:10px" id="par-coin-names"></div>
       <h1 class="big" id="par-coin-name" style="font-size:clamp(36px,12vw,50px);color:var(--accent)"></h1>
       <p class="muted" id="par-coin-sub" style="max-width:300px;line-height:1.45"></p>
-      <div class="pcoin" id="par-coinface">?</div>
+      <div id="par-coinface" style="width:100%;margin:-40px 0 -10px"></div>
       <button class="btn accent" id="par-flip" hidden>Flip the coin</button>
       <button class="btn ghost" id="par-flip-host" hidden>They're offline · flip for them</button>
     </div>
@@ -524,7 +525,7 @@
     <!-- result -->
     <div id="par-res" class="grow" style="display:flex;flex-direction:column;gap:14px">
       <div class="center-col">
-        <div class="pcoin" id="par-res-coin">?</div>
+        <div id="par-res-coin" style="width:100%;margin-top:-30px"></div>
         <p class="big" id="par-res-title" style="font-size:30px"></p>
         <p class="muted" id="par-res-sub" style="max-width:320px;line-height:1.45"></p>
       </div>
@@ -620,6 +621,8 @@ function show(id) {
   document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
   window.scrollTo(0, 0);
 }
+const onceSeen = {};
+function once(tag, fn) { if (onceSeen[tag]) return; onceSeen[tag] = 1; try { fn(); } catch {} }
 function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2500); }
 function fail(title, text) {
   $("load-title").textContent = title; $("load-text").textContent = text; $("retry").hidden = false; show("s-load");
@@ -1034,6 +1037,7 @@ function renderIMP() {
   if (["roles", "talk", "vote"].includes(G.stage) && inRound) impLoadSecret();
   if (G.stage !== "talk") clearInterval(talkTimer);
 
+  once("istage-" + key + G.stage + (G.step || ""), () => GN.play({ roles: "card", talk: "turn", vote: "beep", guess: "reveal", end: "win" }[G.stage] || "tap"));
   if (G.stage === "roles") {
     $("imp-top").textContent = `Round ${G.n}`;
     impSub("imp-role");
@@ -1144,7 +1148,7 @@ function impGo(patch) {
 let impSeenOnce = false, impSeenFor = null;
 function holdable(el) {
   const on = (e) => {
-    e.preventDefault(); el.classList.add("show");
+    e.preventDefault(); if (!el.classList.contains("show")) GN.play("pop"); el.classList.add("show");
     if (el.id === "imp-holder" && impSecret && impSecret.key === impKey() && impSecret.role !== "none") {
       impSeenOnce = true;
       if (!$("imp-got").textContent.startsWith("Waiting")) { $("imp-got").disabled = false; $("imp-got").textContent = "Got it"; }
@@ -1167,6 +1171,7 @@ $("imp-vote-now").onclick = () => impGo({ stage: "vote" });
 // voting
 $("imp-grid").addEventListener("click", (e) => { const b = e.target.closest("[data-ivote]"); if (!b) return; impPick = b.dataset.ivote; renderIMP(); });
 $("imp-lock").onclick = async () => {
+  GN.play("lock");
   if (!impPick) return;
   const vkey = voteKey();
   $("imp-lock").disabled = true;
@@ -1289,6 +1294,8 @@ function renderMLT() {
   const mine = players.find((p) => p.uid === me);
   const iVoted = mine && mine.voted === key;
 
+  if (G.stage === "vote") once("mq-" + mltKey(), () => GN.play("card"));
+  if (G.stage === "final") once("mfinal-" + room.round, () => GN.play("win"));
   if (G.stage === "vote" && !iVoted) {
     mltSub("mlt-vote");
     $("mlt-pack").textContent = G.pack;
@@ -1311,6 +1318,7 @@ function renderMLT() {
     // the host counts automatically once every online player voted
     if (isHost() && waitingFor === 0) mltTally();
   } else if (G.stage === "result") {
+    once("mres-" + mltKey(), () => GN.play("reveal"));
     mltSub("mlt-result");
     const winners = G.winners.map((u) => list.find((p) => p.uid === u) || { name: "?", avatar: {} });
     const max = Math.max(0, ...Object.values(G.tally));
@@ -1356,6 +1364,7 @@ $("mlt-grid").addEventListener("click", (e) => {
   renderMLT();
 });
 $("mlt-lock").onclick = async () => {
+  GN.play("lock");
   if (!myPick) return;
   const key = mltKey();
   $("mlt-lock").disabled = true;
@@ -1495,6 +1504,7 @@ function renderPAR() {
   if (G.stage === "ask") {
     const ans = players.find((p) => p.uid === G.answerer) || {};
     if (iAnswer && ans.voted !== key) {
+      once("ask-" + key, () => { GN.play("turn"); GN.buzz([90, 60, 90]); });
       parSub("par-ask");
       if (parPickFor !== key) { parPickFor = key; parPick = null; }
       $("par-ask-label").textContent = iAsk ? "Your secret question 🤫" : "Secret question for you 🤫";
@@ -1535,7 +1545,8 @@ function renderPAR() {
     $("par-coin-name").textContent = G.named === me ? "YOU!" : pname(G.named);
     const iFlip = G.named === me, flipped = named.flip === key;
     $("par-coin-sub").textContent = iFlip ? (flipped ? "Flipping…" : "Do you want to know why? Flip the coin. Heads: everyone sees the question.") : `${pname(G.named)} flips the coin. Heads: the question shows on every phone.`;
-    $("par-coinface").textContent = "?";
+    if (!$("par-coinface").querySelector(".gn-coin")) GN.coinSetup($("par-coinface"));
+    if (G.named === me) once("named-" + key, () => { GN.play("turn"); GN.buzz([90, 60, 90]); });
     $("par-flip").hidden = !iFlip || flipped;
     $("par-flip-host").hidden = !(isHost() && !iFlip && !online(named));
     if (isHost() && flipped) parFlip();
@@ -1544,7 +1555,6 @@ function renderPAR() {
     const heads = G.coin === "heads";
     const face = $("par-res-coin");
     const finish = () => {
-      face.textContent = heads ? "HEADS" : "TAILS";
       $("par-res-title").textContent = heads ? "Heads! 😱" : "Tails… 🔒";
       $("par-res-sub").textContent = heads
         ? `${pname(G.answerer)} said ${pname(G.named)}. Here's why:`
@@ -1554,17 +1564,23 @@ function renderPAR() {
     };
     if (parAnimFor !== key) {
       parAnimFor = key;
-      face.textContent = "?"; $("par-res-title").textContent = ""; $("par-res-sub").textContent = ""; $("par-res-q").hidden = true;
+      $("par-res-title").textContent = ""; $("par-res-sub").textContent = ""; $("par-res-q").hidden = true;
       parAnimating = true;
-      face.classList.remove("spin"); void face.offsetWidth; face.classList.add("spin");
-      setTimeout(() => { parAnimating = false; if (parAnimFor === key) finish(); }, 1400);
-    } else if (!parAnimating) finish();
+      GN.coinSetup(face);
+      GN.coin(face, heads, () => {
+        parAnimating = false;
+        if (parAnimFor !== key) return;
+        GN.play(heads ? "reveal" : "secret"); finish();
+      });
+    } else if (!parAnimating) {
+      if (!face.querySelector(".gn-coin")) { GN.coinSetup(face); face.querySelector(".gn-coin").style.transform = heads ? "" : "rotateX(180deg)"; }
+      finish();
+    }
     $("par-res-host").hidden = !isHost();
     $("par-res-wait").hidden = isHost();
   }
   show("s-par");
 }
-$("par-res-coin").addEventListener("animationend", (e) => e.target.classList.remove("spin"));
 
 function parGo(G) {
   if (!isHost()) return Promise.resolve();
@@ -1611,10 +1627,11 @@ async function parNextTurn() {
   parBusy = false;
 }
 
-$("par-grid").addEventListener("click", (e) => { const b = e.target.closest("[data-ppick]"); if (!b) return; parPick = b.dataset.ppick; renderPAR(); });
+$("par-grid").addEventListener("click", (e) => { const b = e.target.closest("[data-ppick]"); if (!b) return; parPick = b.dataset.ppick; GN.play("pop"); GN.buzz(10); renderPAR(); });
 $("par-lock").onclick = async () => {
   if (!parPick) return;
   $("par-lock").disabled = true;
+  GN.play("lock");
   try { await Net.setVote(code, { key: parKey(), pick: parPick }); await Net.updateMe(code, { voted: parKey(), seen: Date.now() }); }
   catch (e) { console.warn(e); toast("Couldn't send. Try again."); $("par-lock").disabled = false; }
 };

@@ -140,6 +140,7 @@
 
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
+  <script src="gn.js"></script>
 </head>
 <body data-game="paranoia">
 <main>
@@ -251,7 +252,7 @@
       <p class="muted" id="coin-sub" style="font-size:15px;margin-top:8px"></p>
     </div>
     <button type="button" class="grow center" id="coin-btn" style="gap:18px;background:none" aria-label="Flip the coin">
-      <span class="coin" id="coin">?</span>
+      <span id="coin" style="display:block;width:100%"></span>
       <span class="big" id="coin-hint" style="font-size:30px;color:#ffd27a">Tap to flip</span>
     </button>
     <div class="rules">
@@ -375,7 +376,7 @@ function setTheme(t) {
   if (t) document.body.classList.add(t);
 }
 function show(id, theme) { setTheme(theme); document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id)); window.scrollTo(0, 0); }
-function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch {} }
+function buzz(p) { GN.buzz(p); }
 
 /* ================= SETUP ================= */
 function renderSetup() {
@@ -488,6 +489,7 @@ function nextRound(first) {
 $("show-q").onclick = () => renderQuestion();
 
 function renderQuestion() {
+  if (renderQuestion.last !== game.q) { renderQuestion.last = game.q; GN.play("card"); }
   const q = game.q;
   $("q-only").textContent = solo() ? `Only ${asker()} looks` : `Only ${asker()} & ${answerer()} look`;
   $("q-sec").textContent = q.sec;
@@ -520,7 +522,7 @@ $("names").addEventListener("click", (e) => {
   const b = e.target.closest("[data-name]"); if (!b) return;
   game.named = b.dataset.name;
   document.querySelectorAll("#names button").forEach((x) => x.classList.toggle("on", x === b));
-  buzz(10); updateCoinButton();
+  buzz(10); GN.play("pop"); updateCoinButton();
 });
 $("hide-q").onclick = () => {
   const hidden = $("qcard").classList.toggle("hidden");
@@ -544,8 +546,7 @@ $("to-coin").onclick = () => {
   $("coin-name").textContent = tap ? game.named : "flips the coin";
   $("coin-name").style.fontSize = tap ? "" : "32px";
   $("coin-sub").textContent = tap ? `${game.named}, do you want to know why?` : "Do you want to know why your name came up?";
-  $("coin").textContent = "?";
-  $("coin").classList.remove("spin");
+  GN.coinSetup($("coin"));
   $("coin-hint").textContent = "Tap to flip";
   flipping = false;
   show("s-coin", q.theme);
@@ -554,11 +555,11 @@ $("coin-btn").onclick = () => {
   if (flipping) return;
   flipping = true;
   const heads = Math.random() < .5;
-  const c = $("coin"); c.classList.remove("spin"); void c.offsetWidth; c.classList.add("spin");
   $("coin-hint").textContent = "…";
-  buzz([20, 40, 20, 40, 20]);
-  setTimeout(() => { c.textContent = heads ? "H" : "T"; }, 1400);
-  setTimeout(() => (heads ? showReveal() : showSecret()), 2000);
+  GN.coin($("coin"), heads, () => {
+    $("coin-hint").textContent = heads ? "Heads!" : "Tails!";
+    setTimeout(() => (heads ? showReveal() : showSecret()), 900);
+  });
 };
 
 /* ================= REVEAL / SECRET ================= */
@@ -571,7 +572,7 @@ function showReveal() {
   $("rev-answer-wrap").style.display = tap ? "" : "none";
   $("rev-answer").innerHTML = tap ? `${esc(answerer())}'s answer: <b style="color:#ffd27a">${esc(game.named)}</b>` : "";
   $("next-from-reveal").textContent = `Next round · ${nextAsker()}'s turn`;
-  buzz(80);
+  buzz(80); GN.play("reveal");
   show("s-reveal", q.theme);
 }
 function showSecret() {
@@ -583,6 +584,7 @@ function showSecret() {
     : `Nobody will ever know the question. Only ${knowers()} ${solo() ? "knows" : "know"}.`;
   $("secrets").textContent = game.secrets;
   $("next-from-secret").textContent = `Next round · ${nextAsker()}'s turn`;
+  GN.play("secret");
   show("s-secret", q.theme);
 }
 $("next-from-reveal").onclick = () => nextRound();

@@ -121,6 +121,7 @@
 
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
+  <script src="gn.js"></script>
 </head>
 <body data-game="most-likely-to">
 <main>
@@ -282,7 +283,7 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const nameList = (a) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " & " + a[a.length - 1];
 function show(id) { document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id)); window.scrollTo(0, 0); }
-function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch {} }
+function buzz(ms) { GN.buzz(ms); }
 const COUNTS = [5, 10, 15, 20, 30];
 
 /* ================= SETUP ================= */
@@ -344,6 +345,7 @@ function drawQuestion() {
 }
 
 function nextQuestion() {
+  GN.play("card");
   if (game.n >= settings.count) return showFinal();
   game.n++;
   game.question = drawQuestion();
@@ -383,12 +385,13 @@ $("votes").addEventListener("click", (e) => {
   if (plus && totalVotes() < settings.players.length) game.votes[plus.dataset.plus]++;
   else if (minus && game.votes[minus.dataset.minus] > 0) game.votes[minus.dataset.minus]--;
   else return;
-  buzz(10); renderVotes();
+  buzz(10); GN.play(plus ? "pop" : "tick"); renderVotes();
 });
 $("clear-votes").onclick = () => { Object.keys(game.votes).forEach((k) => (game.votes[k] = 0)); renderVotes(); };
 
 /* ================= RESULT ================= */
 $("reveal").onclick = () => {
+  GN.play("reveal");
   if (totalVotes() !== settings.players.length) return;
   const max = Math.max(...Object.values(game.votes));
   const top = settings.players.filter((p) => game.votes[p] === max);
@@ -412,6 +415,7 @@ $("next-q").onclick = nextQuestion;
 
 /* ================= FINAL ================= */
 function showFinal() {
+  GN.play("win");
   const order = settings.players.slice().sort((a, b) => game.picked[b] - game.picked[a]);
   const best = game.picked[order[0]];
   const champs = order.filter((p) => game.picked[p] === best && best > 0);

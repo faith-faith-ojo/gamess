@@ -153,6 +153,7 @@
 
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
+  <script src="gn.js"></script>
 </head>
 <body data-game="imposter">
 <main>
@@ -319,8 +320,9 @@ function show(id) {
   document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
   window.scrollTo(0, 0);
 }
-function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch {} }
+function buzz(ms) { GN.buzz(ms); }
 function beep() {
+  if (!GN.get("sound")) return;
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     [0, .25, .5].forEach((t) => {
@@ -454,7 +456,7 @@ function showPass() {
 
 // hold to reveal, let go to hide
 const holder = $("holder");
-function reveal(e) { if (e) e.preventDefault(); holder.classList.add("show"); $("next-player").disabled = false; buzz(20); }
+function reveal(e) { if (e) e.preventDefault(); if (!holder.classList.contains("show")) GN.play("pop"); holder.classList.add("show"); $("next-player").disabled = false; buzz(20); }
 function hide() { holder.classList.remove("show"); }
 holder.addEventListener("pointerdown", reveal);
 ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => holder.addEventListener(ev, hide));
@@ -473,6 +475,7 @@ $("next-player").onclick = () => {
 let tick = null, paused = false;
 
 function startDiscussion() {
+  GN.play("turn");
   $("starter").textContent = round.starter;
   $("vote-msg").textContent = "";
   paused = false;
@@ -527,7 +530,7 @@ $("votes").addEventListener("click", (e) => {
   else if (minus && round.votes[minus.dataset.minus] > 0) round.votes[minus.dataset.minus]--;
   else return;
   $("vote-msg").textContent = "";
-  buzz(10);
+  buzz(10); GN.play(plus ? "pop" : "tick");
   renderVotes();
 });
 $("clear-votes").onclick = () => {
@@ -556,6 +559,7 @@ $("reveal").onclick = () => {
 //   imposter caught, guesses the word  → each imposter +1
 //   imposter caught, wrong guess       → each civilian +1
 function showResult(accused) {
+  GN.play("reveal");
   const caught = round.imposters.includes(accused);
   const impNames = round.imposters.map(esc).join(" & ");
   const plural = round.imposters.length > 1;
@@ -587,6 +591,7 @@ function showResult(accused) {
 }
 
 function finish(outcome) {
+  setTimeout(() => GN.play("win"), 150);
   const civilians = settings.players.filter((p) => !round.imposters.includes(p));
   const gained = {};
   if (outcome === "imposterWin") round.imposters.forEach((p) => (gained[p] = 2));

@@ -112,6 +112,7 @@
 
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
+  <script src="gn.js"></script>
 </head>
 <body data-game="never-have-i-ever">
 <main>
@@ -271,7 +272,7 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const nameList = (a) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " & " + a[a.length - 1];
 function show(id) { document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id)); window.scrollTo(0, 0); }
-function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch {} }
+function buzz(ms) { GN.buzz(ms); }
 const fingerBar = (left, total, losing) =>
   `<span class="fingers" aria-label="${plural(left, "finger")} left">${Array.from({ length: total }, (_, i) =>
     `<i class="${i < left - (losing ? 1 : 0) ? "up" : i < left ? "lose" : ""}"></i>`).join("")}</span>`;
@@ -346,6 +347,7 @@ function nextStatement() {
 }
 
 function renderPlay() {
+  if (renderPlay.last !== game.statement) { renderPlay.last = game.statement; GN.play("card"); }
   $("round-info").textContent = `Round ${game.round} · ${plural(alive().length, "player")} left`;
   $("pack-pill").textContent = settings.pack;
   $("statement").textContent = game.statement;
@@ -366,7 +368,7 @@ $("tiles").addEventListener("click", (e) => {
   const t = e.target.closest("[data-p]"); if (!t) return;
   const p = t.dataset.p;
   game.picked.has(p) ? game.picked.delete(p) : game.picked.add(p);
-  buzz(10);
+  buzz(10); GN.play(game.picked.has(p) ? "pop" : "tick");
   renderPlay();
 });
 $("skip").onclick = () => { game.round--; nextStatement(); };
@@ -383,6 +385,7 @@ $("next").onclick = () => {
 };
 
 function showOut(names) {
+  GN.play("lose");
   buzz([120, 60, 120]);
   $("out-round").textContent = `Round ${game.round}`;
   $("out-name").innerHTML = `${esc(nameList(names))}<br />${names.length > 1 ? "are" : "is"} out!`;
@@ -395,6 +398,7 @@ function showOut(names) {
 $("keep").onclick = () => (alive().length <= 1 ? showFinal() : nextStatement());
 
 function showFinal() {
+  GN.play("win");
   let winners = alive();
   let info;
   if (winners.length === 1) {

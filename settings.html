@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#120b1f" />
+  <title>Settings · Game Night</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="favicon-64.png" type="image/png" sizes="64x64" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <style>
+    @font-face { font-family: "Bagel Fat One"; src: url(bagel-fat-one.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 800; src: url(nunito-800.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 900; src: url(nunito-900.woff2) format("woff2"); font-display: swap; }
+    :root { --bg1: #120b1f; --bg2: #3a1238; --text: #f4eefc; --muted: #b9adc9; --surface: rgba(255,255,255,.07); --surface2: rgba(255,255,255,.12);
+            --edge: rgba(255,255,255,.14); --yellow: #e6b85c; --pink: #ff4f7b; --mint: #34c79a; --ink: #16101f; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: #120b1f; }
+    body { min-height: 100vh; font-family: "Nunito", system-ui, sans-serif; font-weight: 800; color: var(--text);
+           background: linear-gradient(160deg, var(--bg1), var(--bg2)) fixed; -webkit-tap-highlight-color: transparent; }
+    main { max-width: 460px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;
+           padding: calc(env(safe-area-inset-top) + 18px) 22px calc(env(safe-area-inset-bottom) + 24px); animation: inn .35s ease both; }
+    @keyframes inn { from { opacity: 0; transform: translateY(14px); } }
+    .big { font-family: "Bagel Fat One", "Arial Black", sans-serif; font-weight: 400; line-height: 1.05; }
+    .label { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+    .muted { color: var(--muted); }
+    .back { color: var(--muted); text-decoration: none; font-size: 15px; padding: 10px 0; align-self: flex-start; }
+    .panel { background: var(--surface); border: 1.5px solid var(--edge); border-radius: 20px; padding: 6px 16px; display: flex; flex-direction: column; }
+    .item { display: flex; align-items: center; gap: 14px; min-height: 68px; border-bottom: 1.5px solid var(--edge); }
+    .item:last-child { border-bottom: none; }
+    .item .ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--surface2); font-size: 20px; }
+    .item .t { flex: 1; font-size: 17px; }
+    .item .t small { display: block; font-size: 13px; color: var(--muted); }
+    button { font: inherit; color: inherit; border: none; cursor: pointer; background: none; }
+    .sw { flex: none; position: relative; width: 58px; height: 34px; border-radius: 999px; background: var(--surface2); transition: background .2s; }
+    .sw::after { content: ""; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+    .sw[aria-checked="true"] { background: var(--mint); }
+    .sw[aria-checked="true"]::after { transform: translateX(24px); }
+    .sw:focus-visible, .test:focus-visible, .btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+    .test { min-height: 40px; padding: 0 12px; border-radius: 10px; background: var(--surface2); font-size: 13px; }
+    .btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; border-radius: 18px; font-size: 17px; font-weight: 900; }
+    .btn.danger { background: rgba(255,79,123,.14); color: #ff8aa6; border: 1.5px solid rgba(255,79,123,.4); }
+    .btn.ghost { background: var(--surface2); }
+    .btn.pink { background: var(--pink); color: var(--ink); }
+    .modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(8,4,14,.7); }
+    .modal[hidden] { display: none; }
+    .modal-box { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; padding: 22px 18px calc(env(safe-area-inset-bottom) + 18px); border-radius: 26px; background: #1d1428; border: 1.5px solid var(--edge); }
+    .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%); padding: 12px 18px; border-radius: 14px; background: #2a1d3a; border: 1.5px solid var(--edge); font-size: 15px; }
+    .toast[hidden] { display: none; }
+  </style>
+  <script src="gn.js"></script>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">‹ Game Night</a>
+  <h1 class="big" style="font-size:44px">Settings</h1>
+
+  <p class="label">Sound &amp; feel</p>
+  <div class="panel">
+    <div class="item">
+      <span class="ic" aria-hidden="true">🔊</span>
+      <span class="t" id="sound-l">Sound effects<small>Coin, votes, reveals, timers</small></span>
+      <button type="button" class="test" id="sound-test">Test</button>
+      <button type="button" class="sw" id="sound" role="switch" aria-labelledby="sound-l"></button>
+    </div>
+    <div class="item">
+      <span class="ic" aria-hidden="true">📳</span>
+      <span class="t" id="vibe-l">Vibration<small>Buzz when it's your turn (Android)</small></span>
+      <button type="button" class="test" id="vibe-test">Test</button>
+      <button type="button" class="sw" id="vibe" role="switch" aria-labelledby="vibe-l"></button>
+    </div>
+  </div>
+
+  <p class="label">Data</p>
+  <div class="panel" style="padding:16px;gap:10px">
+    <p class="muted" style="font-size:14px;line-height:1.45">Removes your players, scores, game settings and your character from this phone. Your Truth or Dare account is not touched.</p>
+    <button type="button" class="btn danger" id="reset">Reset all data</button>
+  </div>
+  <p class="muted" style="font-size:12px;text-align:center;margin-top:auto">Settings are saved on this phone only.</p>
+</main>
+
+<div class="modal" id="confirm" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="c-title">
+    <p class="big" id="c-title" style="font-size:26px;text-align:center">Reset everything?</p>
+    <p class="muted" style="text-align:center;line-height:1.45">Players, scores, settings and your character will be deleted from this phone. This can't be undone.</p>
+    <button class="btn pink" id="c-yes">Yes, reset</button>
+    <button class="btn ghost" id="c-no">Cancel</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+function paint() {
+  $("sound").setAttribute("aria-checked", GN.get("sound"));
+  $("vibe").setAttribute("aria-checked", GN.get("vibe"));
+}
+function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), 2200); }
+$("sound").onclick = () => { GN.set("sound", !GN.get("sound")); paint(); GN.play("pop"); };
+$("vibe").onclick = () => { GN.set("vibe", !GN.get("vibe")); paint(); GN.buzz(60); };
+$("sound-test").onclick = () => { if (!GN.get("sound")) return toast("Sound is off"); GN.play("win"); };
+$("vibe-test").onclick = () => {
+  if (!GN.get("vibe")) return toast("Vibration is off");
+  if (!navigator.vibrate) return toast("This phone doesn't support vibration (iPhones don't)");
+  GN.buzz([90, 60, 90]);
+};
+$("reset").onclick = () => { $("confirm").hidden = false; $("c-no").focus(); };
+$("c-no").onclick = () => ($("confirm").hidden = true);
+$("confirm").addEventListener("click", (e) => { if (e.target.id === "confirm") $("confirm").hidden = true; });
+$("c-yes").onclick = () => {
+  Object.keys(localStorage).filter((k) => k.startsWith("gn_")).forEach((k) => localStorage.removeItem(k));
+  GN.set("sound", GN.get("sound")); GN.set("vibe", GN.get("vibe"));   // keep these two switches
+  $("confirm").hidden = true; toast("All data reset");
+};
+paint();
+</script>
+</body>
+</html>
