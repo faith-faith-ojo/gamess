@@ -88,3 +88,21 @@ const MLT_PACKS = {
 
 // your own questions (added on the setup screen, saved on this phone)
 if (window.GN) GN.custom("most-likely-to", (l) => { if (l.length) MLT_PACKS.Mine = l; else delete MLT_PACKS.Mine; });
+
+// A question can be a normal ending ("eat the last slice") or a full question of your own
+// that starts with "Who" ("Who is the prettiest here?"). These helpers show both the right way.
+const MLTQ = {
+  full: (q) => /^who\b/i.test(q || ""),
+  fq: (q) => { q = q.replace(/\?*$/, "?"); return q[0].toUpperCase() + q.slice(1); },
+  lead: (q) => (MLTQ.full(q) ? "" : "Who is most likely to…"),
+  main: (q) => (MLTQ.full(q) ? MLTQ.fq(q) : q + "?"),
+  // the line under the winner's name
+  result: (q, many) => (MLTQ.full(q) ? `got the most votes for “${MLTQ.fq(q)}”` : `${many ? "are" : "is"} most likely to ${q}`),
+  // "Most likely to A and B" on the final screen
+  list: (qs) => {
+    const t = (qs.length > 2 ? qs.slice(0, 2) : qs).map((q) => (MLTQ.full(q) ? `“${MLTQ.fq(q)}”` : `most likely to ${q}`));
+    if (!t.length) return "";
+    const s = t.join(qs.length > 2 ? ", " : " and ") + (qs.length > 2 ? " and more" : "");
+    return s[0].toUpperCase() + s.slice(1);
+  },
+};

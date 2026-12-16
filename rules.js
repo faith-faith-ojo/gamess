@@ -116,6 +116,7 @@ const RULES = {
         "Count down 3, 2, 1, then everyone taps a name on their own phone.",
         "Votes are secret. Nobody sees who voted for whom.",
         "When everyone has voted, the result shows on all phones.",
+        "Anyone can tap ✍️ Ask your own and type a question like “Who is the prettiest here?”. It comes up next, and nobody sees who asked.",
       ],
       rules: [
         "One vote per phone. You can vote for yourself.",

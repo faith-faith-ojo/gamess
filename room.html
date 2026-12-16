@@ -338,12 +338,13 @@
   <section class="screen" id="s-mlt">
     <div class="top">
       <button class="menu-btn" data-gmenu aria-label="Open game menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
-      <p class="muted" id="mlt-n" style="font-size:14px"></p>
+      <p class="muted" id="mlt-n" style="font-size:14px;white-space:nowrap"></p>
+      <button type="button" class="small" id="mlt-ask" style="margin-left:auto;white-space:nowrap" aria-label="Ask your own question">✍️ Ask</button>
     </div>
     <div class="bar-prog"><i id="mlt-prog"></i></div>
 
     <div id="mlt-vote" style="display:flex;flex-direction:column;gap:14px;flex:1">
-      <div class="qcard"><span class="pill" id="mlt-pack">Pack</span><p class="muted" style="font-size:16px">Who is most likely to…</p><h1 class="big" id="mlt-q" style="font-size:clamp(24px,7.5vw,32px);line-height:1.12"></h1></div>
+      <div class="qcard"><span class="pill" id="mlt-pack">Pack</span><p class="muted" style="font-size:16px" id="mlt-lead">Who is most likely to…</p><h1 class="big" id="mlt-q" style="font-size:clamp(24px,7.5vw,32px);line-height:1.12"></h1></div>
       <p style="font-size:16px">Tap your pick <span class="muted" style="font-size:13px">· your vote is secret</span></p>
       <div class="vote-grid" id="mlt-grid"></div>
       <div class="grow"></div>
@@ -351,7 +352,7 @@
     </div>
 
     <div id="mlt-wait" style="display:flex;flex-direction:column;gap:16px;flex:1" hidden>
-      <div class="qcard"><p class="muted" style="font-size:14px">Who is most likely to…</p><p id="mlt-q2" style="font-size:19px;font-weight:900"></p></div>
+      <div class="qcard"><p class="muted" style="font-size:14px" id="mlt-lead2">Who is most likely to…</p><p id="mlt-q2" style="font-size:19px;font-weight:900"></p></div>
       <div class="grow" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center">
         <span id="mlt-mypick"></span>
         <p class="big" style="font-size:28px;color:var(--mint)">Vote locked ✓</p>
@@ -568,6 +569,19 @@
     <button class="btn ghost" id="play-back" hidden>Back to lobby</button>
   </section>
 </main>
+
+<!-- ask your own question (Most Likely To online) -->
+<div class="modal" id="ask" hidden>
+  <form class="modal-box" role="dialog" aria-modal="true" aria-labelledby="ask-title" id="ask-form">
+    <p class="big" id="ask-title" style="font-size:26px;text-align:center">✍️ Ask your own</p>
+    <p class="muted" style="text-align:center;line-height:1.45;font-size:14px">Type a question that starts with <b>Who</b>, or finish “Who is most likely to…”. It becomes the next question and everyone votes. Nobody sees who asked it.</p>
+    <input id="ask-input" maxlength="100" placeholder="Who is the prettiest here?" autocomplete="off" aria-label="Your question"
+      style="height:54px;border-radius:14px;border:1.5px solid var(--edge);background:rgba(0,0,0,.25);color:var(--text);font:inherit;font-size:17px;padding:0 14px" />
+    <p id="ask-err" style="color:#ff8aa6;font-size:13px;min-height:16px;text-align:center" role="alert"></p>
+    <button class="btn accent" type="submit">Send question</button>
+    <button class="btn ghost" type="button" id="ask-no">Cancel</button>
+  </form>
+</div>
 
 <!-- remove player -->
 <div class="modal" id="kick" hidden>
@@ -1321,7 +1335,9 @@ function mltNewGame() {
   const st = room.settings || {};
   const pack = MLT_PACKS[st.pack] ? st.pack : "Funny";
   const d = mltDraw(pack, []);
-  return { stage: "vote", step: 1, n: 1, total: Math.min(st.count || 10, MLT_PACKS[pack].length), pack, q: d.text, used: d.used, tally: {}, winners: [], scores: {}, won: {} };
+  // asks sent before this game started are ignored
+  const askedT = {}; players.forEach((p) => { if (p.ask && p.ask.t) askedT[p.uid] = p.ask.t; });
+  return { stage: "vote", step: 1, n: 1, total: Math.min(st.count || 10, MLT_PACKS[pack].length), pack, q: d.text, used: d.used, tally: {}, winners: [], scores: {}, won: {}, queue: [], askedT, asked: false };
 }
 const mltKey = () => `${room.round}-${room.g.step}`;
 let myPick = null, pickFor = null, tallying = false;
@@ -1331,7 +1347,11 @@ function mltSub(id) { ["mlt-vote", "mlt-wait", "mlt-result", "mlt-final"].forEac
 function renderMLT() {
   const G = room.g, list = sorted(), key = mltKey();
   document.documentElement.style.setProperty("--accent", "#6f95ff");
+  const qn = (G.queue || []).length;
   $("mlt-n").textContent = G.stage === "final" ? "Game over" : `Question ${G.n} of ${G.total}`;
+  $("mlt-ask").textContent = qn ? `✍️ Ask · ${qn} next` : "✍️ Ask";
+  $("mlt-ask").hidden = G.stage === "final";
+  if (isHost() && G.stage !== "final") mltTakeAsks();
   $("mlt-prog").style.width = (Math.min(G.n, G.total) / G.total) * 100 + "%";
   $("gm-skip").hidden = !(isHost() && G.stage === "vote");
   $("gm-lobby").hidden = !isHost();
@@ -1343,8 +1363,8 @@ function renderMLT() {
   if (G.stage === "final") once("mfinal-" + room.round, () => GN.play("win"));
   if (G.stage === "vote" && !iVoted) {
     mltSub("mlt-vote");
-    $("mlt-pack").textContent = G.pack;
-    $("mlt-q").textContent = G.q + "?";
+    $("mlt-pack").textContent = G.asked ? "✍️ Player question" : G.pack;
+    $("mlt-q").textContent = MLTQ.main(G.q); $("mlt-lead").textContent = MLTQ.lead(G.q);
     $("mlt-grid").innerHTML = list.map((p) =>
       `<button type="button" class="vote" data-vote="${p.uid}" aria-pressed="${myPick === p.uid}">${A.svg(p.avatar, 58, p.name)}<span>${esc(p.name)}${p.uid === me ? " (you)" : ""}</span></button>`).join("");
     const pk = list.find((p) => p.uid === myPick);
@@ -1352,7 +1372,7 @@ function renderMLT() {
     $("mlt-lock").textContent = pk ? `Lock in vote for ${pk.name}` : "Pick someone";
   } else if (G.stage === "vote") {
     mltSub("mlt-wait");
-    $("mlt-q2").textContent = G.q + "?";
+    $("mlt-q2").textContent = MLTQ.main(G.q); $("mlt-lead2").textContent = MLTQ.lead(G.q);
     const pk = list.find((p) => p.uid === myPick);
     $("mlt-mypick").innerHTML = pk ? A.svg(pk.avatar, 84, "You voted for " + pk.name) : "";
     const votedN = list.filter((p) => p.voted === key).length;
@@ -1370,7 +1390,7 @@ function renderMLT() {
     $("mlt-win-av").innerHTML = winners.map((p) => A.svg(p.avatar, winners.length > 1 ? 70 : 96, p.name)).join("");
     $("mlt-intro").textContent = winners.length > 1 ? "It's a tie!" : "The group has spoken";
     $("mlt-win").textContent = names(winners.map((p) => p.name)) || "Nobody";
-    $("mlt-text").textContent = `${winners.length > 1 ? "are" : "is"} most likely to ${G.q}`;
+    $("mlt-text").textContent = MLTQ.result(G.q, winners.length > 1);
     const total = Object.values(G.tally).reduce((a, b) => a + b, 0);
     $("mlt-votes").textContent = winners.length > 1 ? `${max} votes each` : `${max} of ${total} votes`;
     $("mlt-bars").innerHTML = Object.entries(G.tally).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([u, v]) => {
@@ -1379,7 +1399,7 @@ function renderMLT() {
     }).join("");
     $("mlt-next").hidden = !isHost();
     $("mlt-next-wait").hidden = isHost();
-    $("mlt-next").textContent = G.n >= G.total ? "See the verdict" : "Next question";
+    $("mlt-next").textContent = G.n >= G.total && !(G.queue || []).length ? "See the verdict" : (G.queue || []).length ? "Next: ✍️ player question" : "Next question";
   } else {
     mltSub("mlt-final");
     const order = list.slice().sort((a, b) => (G.scores[b.uid] || 0) - (G.scores[a.uid] || 0));
@@ -1390,7 +1410,7 @@ function renderMLT() {
     $("mlt-champ").textContent = champs.length ? names(champs.map((p) => p.name)) : "Nobody";
     $("mlt-champ-times").textContent = champs.length ? `Picked ${best} time${best === 1 ? "" : "s"}` : "";
     const qs = champs.length === 1 ? (G.won[champs[0].uid] || []) : [];
-    $("mlt-champ-list").textContent = qs.length ? "Most likely to " + (qs.length > 2 ? qs.slice(0, 2).join(", ") + " and more" : qs.join(" and ")) : "";
+    $("mlt-champ-list").textContent = MLTQ.list(qs);
     let place = 0, last = null;
     $("mlt-rank").innerHTML = order.filter((p) => !champs.includes(p)).map((p, i) => {
       const t = G.scores[p.uid] || 0;
@@ -1440,10 +1460,43 @@ $("mlt-force").onclick = mltTally;
 $("mlt-next").onclick = () => {
   if (!isHost()) return;
   const G = room.g;
+  const queue = G.queue || [];
+  if (queue.length) {   // a player's own question goes first
+    return Net.updateRoom(code, { g: { ...G, stage: "vote", step: G.step + 1, n: G.n + 1, total: Math.max(G.total, G.n + 1), q: queue[0].q, queue: queue.slice(1), asked: true, tally: {}, winners: [] } });
+  }
   if (G.n >= G.total) return Net.updateRoom(code, { g: { ...G, stage: "final" } });
   const d = mltDraw(G.pack, G.used);
-  Net.updateRoom(code, { g: { ...G, stage: "vote", step: G.step + 1, n: G.n + 1, q: d.text, used: d.used, tally: {}, winners: [] } });
+  Net.updateRoom(code, { g: { ...G, stage: "vote", step: G.step + 1, n: G.n + 1, q: d.text, used: d.used, asked: false, tally: {}, winners: [] } });
 };
+// ---- ✍️ ask your own question ----
+// the question is saved on your own player entry (ask: { q, t }); the host puts new ones in the queue
+let askBusy = false;
+function mltTakeAsks() {
+  const G = room.g; if (askBusy || !G) return;
+  const seen = G.askedT || {};
+  const fresh = players.filter((p) => p.ask && p.ask.t && typeof p.ask.q === "string" && seen[p.uid] !== p.ask.t);
+  if (!fresh.length) return;
+  askBusy = true;
+  const askedT = { ...seen }; fresh.forEach((p) => (askedT[p.uid] = p.ask.t));
+  const queue = [...(G.queue || []), ...fresh.map((p) => ({ q: p.ask.q.trim().slice(0, 110), by: p.uid })).filter((x) => x.q)].slice(0, 20);
+  Net.updateRoom(code, { g: { ...room.g, queue, askedT } }).catch(() => {}).finally(() => { askBusy = false; });
+}
+$("mlt-ask").onclick = () => { $("ask-err").textContent = ""; $("ask").hidden = false; setTimeout(() => $("ask-input").focus(), 50); };
+$("ask-no").onclick = () => ($("ask").hidden = true);
+$("ask").addEventListener("click", (e) => { if (e.target.id === "ask") $("ask").hidden = true; });
+$("ask-input").addEventListener("input", () => ($("ask-err").textContent = ""));
+$("ask-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  let q = $("ask-input").value.trim().replace(/\s+/g, " ");
+  q = q.replace(/^who is most likely to\s+/i, "");
+  if (q.length < 3) { $("ask-err").textContent = "Type a question first."; return; }
+  q = MLTQ.full(q) ? MLTQ.fq(q) : q.replace(/\?+$/, "");
+  try {
+    await Net.updateMe(code, { ask: { q, t: Date.now() }, seen: Date.now() });
+    $("ask").hidden = true; $("ask-input").value = "";
+    GN.play("lock"); toast("Sent! It comes up next ✍️");
+  } catch { $("ask-err").textContent = "Couldn't send. Try again."; }
+});
 $("mlt-again").onclick = () => isHost() && Net.updateRoom(code, { round: (room.round || 0) + 1, g: mltNewGame() });
 $("mlt-lobby").onclick = () => isHost() && Net.updateRoom(code, { phase: "lobby" });
 

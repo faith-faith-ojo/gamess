@@ -170,7 +170,7 @@
     <div class="progress"><i id="q-bar" style="width:10%"></i></div>
     <div class="card center grow">
       <span class="pill" id="pack-pill">Funny</span>
-      <p class="muted" style="font-size:18px">Who is most likely to…</p>
+      <p class="muted" style="font-size:18px" id="q-lead">Who is most likely to…</p>
       <h1 class="big q" id="question">…</h1>
     </div>
     <div class="tip"><span>3</span><p>Count down from 3, then everyone points at someone at the same time.</p></div>
@@ -187,7 +187,7 @@
       <button type="button" class="link" id="clear-votes">Reset votes</button>
     </div>
     <div class="mini">
-      <p class="muted" style="font-size:13px">Who is most likely to…</p>
+      <p class="muted" style="font-size:13px" id="vote-lead">Who is most likely to…</p>
       <p id="vote-q" style="font-size:19px;font-weight:900;margin-top:4px"></p>
     </div>
     <div class="tally" id="tally"><span>Who did people point at?</span><b id="tally-num">0 / 0</b></div>
@@ -300,8 +300,8 @@ function renderSetup() {
   save();
 }
 $("mine").onclick = () => GN.editCustom("most-likely-to", {
-  title: "Who is most likely to…", prefix: "Who is most likely to", clean: (t) => t.replace(/\?+$/, "").trim(),
-  hint: "Each line finishes <b>“Who is most likely to…”</b>. They go into the <b>Mine</b> pack.",
+  title: "Who is most likely to…", prefix: "Who is most likely to", clean: (t) => (MLTQ.full(t) ? (t[0].toUpperCase() + t.slice(1)).replace(/\?*$/, "?") : t.replace(/\?+$/, "").trim()),
+  hint: "Finish the sentence <b>“Who is most likely to…”</b>, or type a full question that starts with <b>Who</b>, like <b>“Who is the funniest here?”</b>. They go into the <b>Mine</b> pack.",
   placeholder: "e.g. be late to their own wedding",
   onClose: (l) => { if (l.length) settings.pack = "Mine"; renderSetup(); },
 });
@@ -364,11 +364,11 @@ function nextQuestion() {
   $("q-count").textContent = `Question ${game.n} of ${game.total}`;
   $("q-bar").style.width = `${(game.n / game.total) * 100}%`;
   $("pack-pill").textContent = settings.pack;
-  $("question").textContent = game.question + "?";
+  $("question").textContent = MLTQ.main(game.question); $("q-lead").textContent = MLTQ.lead(game.question);
   show("s-question");
 }
-$("skip").onclick = () => { game.question = drawQuestion(); $("question").textContent = game.question + "?"; };
-$("to-vote").onclick = () => { $("vote-q").textContent = game.question + "?"; renderVotes(); show("s-vote"); };
+$("skip").onclick = () => { game.question = drawQuestion(); $("question").textContent = MLTQ.main(game.question); $("q-lead").textContent = MLTQ.lead(game.question); };
+$("to-vote").onclick = () => { $("vote-q").textContent = MLTQ.main(game.question); $("vote-lead").textContent = MLTQ.lead(game.question); renderVotes(); show("s-vote"); };
 
 /* ================= VOTE ================= */
 const totalVotes = () => Object.values(game.votes).reduce((a, b) => a + b, 0);
@@ -412,7 +412,7 @@ $("reveal").onclick = () => {
   $("r-count").textContent = `Question ${game.n} of ${game.total}`;
   $("r-intro").textContent = top.length > 1 ? "It's a tie!" : "The group has spoken";
   $("r-name").textContent = nameList(top);
-  $("r-text").textContent = `${top.length > 1 ? "are" : "is"} most likely to ${game.question}`;
+  $("r-text").textContent = MLTQ.result(game.question, top.length > 1);
   $("r-votes").textContent = top.length > 1 ? `${max} votes each` : `${max} of ${plural(settings.players.length, "vote")}`;
   $("bars").innerHTML = settings.players
     .filter((p) => game.votes[p] > 0)
@@ -435,9 +435,7 @@ function showFinal() {
   $("f-name").textContent = champs.length ? nameList(champs) : "Nobody";
   $("f-times").textContent = champs.length ? `Picked ${plural(best, "time")}` : "";
   const qs = champs.length === 1 ? game.won[champs[0]] : [];
-  $("f-list").textContent = qs.length
-    ? "Most likely to " + (qs.length > 2 ? qs.slice(0, 2).join(", ") + " and more" : qs.join(" and "))
-    : "";
+  $("f-list").textContent = MLTQ.list(qs);
   // ranking under the winner (same score = same place)
   let place = 0, last = null;
   $("rank").innerHTML = order.filter((p) => !champs.includes(p)).map((p, i) => {

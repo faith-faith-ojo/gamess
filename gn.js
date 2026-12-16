@@ -316,8 +316,8 @@ window.GN = (function () {
   // opens the "your own questions" screen
   //  o = { title, hint, placeholder, prefix, split (for "word | hint"), onClose }
   const CFG = {
-    "most-likely-to": { title: "Who is most likely to…", prefix: "Who is most likely to", clean: (t) => t.replace(/\?+$/, "").trim(),
-      hint: "Each line finishes <b>“Who is most likely to…”</b>. They go into the <b>Mine</b> pack.", placeholder: "e.g. be late to their own wedding" },
+    "most-likely-to": { title: "Who is most likely to…", prefix: "Who is most likely to", clean: (t) => (/^who\b/i.test(t) ? (t[0].toUpperCase() + t.slice(1)).replace(/\?*$/, "?") : t.replace(/\?+$/, "").trim()),
+      hint: "Finish the sentence <b>“Who is most likely to…”</b>, or type a full question that starts with <b>Who</b>, like <b>“Who is the funniest here?”</b>. They go into the <b>Mine</b> pack.", placeholder: "e.g. be late to their own wedding" },
     imposter: { title: "Your own words", split: true, clean: (t) => t.split("|").map((x) => x.trim()).filter(Boolean).slice(0, 2).join(" | "),
       hint: "Type a word, then <b>|</b> and a hint for the imposter. The hint is optional. Example: <b>Pizza | Round</b>. They go into the <b>✏️ Mine</b> category.", placeholder: "Word | hint" },
     paranoia: { title: "Your own questions",
@@ -340,7 +340,7 @@ window.GN = (function () {
     const inp = box.querySelector("input"), ul = box.querySelector("ul"), err = box.querySelector(".gn-err");
     let list = customGet(game);
     const show = (line) => {
-      if (!o.split) return `<span>${o.prefix ? `<small>${escH(o.prefix)} </small>` : ""}${escH(line)}</span>`;
+      if (!o.split) return `<span>${o.prefix && !/^who\b/i.test(line) ? `<small>${escH(o.prefix)} </small>` : ""}${escH(line)}</span>`;
       const [w, h] = line.split("|").map((x) => x.trim());
       return `<span>${escH(w)}${h ? ` <small>· hint: ${escH(h)}</small>` : ` <small>· no hint</small>`}</span>`;
     };
