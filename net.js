@@ -55,6 +55,7 @@ function playerData(profile, extra) {
 }
 
 async function createRoom(profile) {
+  if (await amBanned()) throw new Error("banned");
   for (let tries = 0; tries < 8; tries++) {
     const code = newCode();
     const snap = await F.getDoc(roomRef(code));
@@ -70,7 +71,10 @@ async function createRoom(profile) {
   throw new Error("busy");
 }
 
+// is this phone banned by the admin?
+async function amBanned() { try { return (await F.getDoc(F.doc(db, "gnBans", uid()))).exists(); } catch { return false; } }
 async function joinRoom(code, profile) {
+  if (await amBanned()) throw new Error("banned");
   const snap = await F.getDoc(roomRef(code));
   if (!snap.exists()) throw new Error("notfound");
   const mine = await F.getDoc(playerRef(code, uid()));
@@ -175,6 +179,9 @@ async function adminList() {
   return qs.docs.map((d) => { const x = d.data(); return { uid: d.id, ...x, created: ms(x.created), lastSeen: ms(x.lastSeen) }; });
 }
 async function adminDelete(id) { await adminInit(); await F.deleteDoc(F.doc(adminDb, "gnUsers", id)); }
+async function adminBan(id, name) { await adminInit(); await F.setDoc(F.doc(adminDb, "gnBans", id), { name: name || "?", at: Date.now() }); }
+async function adminUnban(id) { await adminInit(); await F.deleteDoc(F.doc(adminDb, "gnBans", id)); }
+async function adminBans() { await adminInit(); const qs = await F.getDocs(F.collection(adminDb, "gnBans")); return qs.docs.map((d) => ({ uid: d.id, ...d.data() })); }
 
 // the last person leaves: remove the secrets and your own vote too (the host may do that)
 async function cleanRoom(code) {
@@ -184,4 +191,4 @@ async function cleanRoom(code) {
   } catch {}
   try { await F.deleteDoc(F.doc(db, "rooms", code, "votes", uid())); } catch {}
 }
-export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost, setVote, getVotes, setSecret, getSecret, cleanRoom, syncUser, listUsers, deleteUser, deviceLabel, adminInit, adminLogin, adminLogout, adminList, adminDelete };
+export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost, setVote, getVotes, setSecret, getSecret, cleanRoom, syncUser, listUsers, deleteUser, deviceLabel, adminInit, adminLogin, adminLogout, adminList, adminDelete, adminBan, adminUnban, adminBans, amBanned };

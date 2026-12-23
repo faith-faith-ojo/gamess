@@ -143,12 +143,16 @@
       </select>
     </div>
     <div id="list" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div id="ban-wrap" hidden style="display:flex;flex-direction:column;gap:8px">
+      <p class="label" style="margin-top:6px">🚫 Banned devices</p>
+      <div id="bans" style="display:flex;flex-direction:column;gap:8px"></div>
+    </div>
     <p class="muted" style="font-size:12px;text-align:center;line-height:1.5">One entry = one phone/browser. The same person on two phones shows up twice.<br>Names are what players typed themselves.</p>
   </div>
 </main>
 <div class="modal" id="confirm" hidden>
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="c-title">
-    <p class="big" id="c-title" style="font-size:26px;text-align:center">Remove player?</p>
+    <p class="big" id="c-title" style="font-size:26px;text-align:center">Are you sure?</p>
     <p class="muted" id="c-text" style="text-align:center;line-height:1.45"></p>
     <button class="btn pink" id="c-yes">Remove</button>
     <button class="btn ghost" id="c-no">Cancel</button>
@@ -167,7 +171,8 @@ const ago = (t) => {
   return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : m < 60 * 24 * 60 ? Math.round(m / 1440) + " d ago" : new Date(t).toLocaleDateString();
 };
 const when = (t) => (t ? new Date(t).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "–");
-let users = [], openId = null, delId = null;
+let users = [], bans = [], openId = null, act = null;
+const banned = (id) => bans.some((b) => b.uid === id);
 
 function view(id) { ["loading", "login", "err", "dash"].forEach((x) => ($(x).hidden = x !== id)); }
 
@@ -178,7 +183,7 @@ async function load() {
   try { logged = await Net.adminInit(); }
   catch { $("err-text").textContent = "Can't connect. Check your internet."; return view("err"); }
   if (!logged) { view("login"); setTimeout(() => $("pw").focus(), 50); return; }
-  try { users = await Net.adminList(); }
+  try { [users, bans] = await Promise.all([Net.adminList(), Net.adminBans()]); }
   catch (e) {
     if (String(e && (e.code || e.message)).includes("permission")) {
       $("err-text").textContent = "Logged in, but the Firestore rules don't allow this account yet. Publish the new rules (step 2 of the setup).";
@@ -202,31 +207,49 @@ function render() {
   const max = Math.max(1, ...Object.values(by));
   $("devs").innerHTML = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
     `<div class="dev"><span>${{ iPhone: "📱", iPad: "📱", Android: "🤖", Windows: "💻", Mac: "💻", Linux: "💻" }[k] || "❓"} ${esc(k)}</span><i><em style="width:${(v / max) * 100}%"></em></i><b>${v}</b></div>`).join("")
-    + `<p class="muted" style="font-size:13px">📲 Installed as app: ${n((u) => u.app)} · 🌐 In the browser: ${n((u) => !u.app)}</p>`;
+    + `<p class="muted" style="font-size:13px">📲 Installed as app: ${n((u) => u.app)} · 🌐 In the browser: ${n((u) => !u.app)} · 🚫 Banned: ${bans.length}</p>`;
+  $("ban-wrap").hidden = !bans.length;
+  $("bans").innerHTML = bans.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).map((b) =>
+    `<div class="user"><div class="row"><span class="who"><b>🚫 ${esc(b.name || "?")}</b><small>Banned ${ago(b.at)} · ID ${esc(b.uid.slice(0, 8))}…</small></span>
+      <button type="button" class="del" data-unban="${esc(b.uid)}" style="margin:0;background:rgba(52,199,154,.15);color:var(--mint)">Unban</button></div></div>`).join("");
   const q = $("q").value.trim().toLowerCase(), s = $("sort").value;
   const list = users.filter((u) => !q || (u.name || "").toLowerCase().includes(q)).sort((a, b) =>
     s === "new" ? b.created - a.created : s === "games" ? (b.games || 0) - (a.games || 0) : s === "name" ? (a.name || "").localeCompare(b.name || "") : b.lastSeen - a.lastSeen);
   $("list").innerHTML = list.length ? list.map((u) => `
     <div class="user ${openId === u.uid ? "open" : ""}" data-u="${esc(u.uid)}" role="button" tabindex="0" aria-expanded="${openId === u.uid}">
       <div class="row">${GNAvatar.svg(u.avatar || {}, 44, u.name)}
-        <span class="who"><b>${now - u.lastSeen < 5 * 60e3 ? '<span class="online" aria-label="online now"></span>' : ""}${esc(u.name || "?")}</b><small>${esc(u.device || "?")}${u.app ? " · app" : ""} · seen ${ago(u.lastSeen)}</small></span>
+        <span class="who"><b>${banned(u.uid) ? "🚫 " : ""}${now - u.lastSeen < 5 * 60e3 ? '<span class="online" aria-label="online now"></span>' : ""}${esc(u.name || "?")}</b><small>${esc(u.device || "?")}${u.app ? " · app" : ""} · seen ${ago(u.lastSeen)}</small></span>
         <span class="num"><b>${u.games || 0}</b>games</span></div>
       <div class="more">Joined: ${when(u.created)}<br>Last seen: ${when(u.lastSeen)}<br>Visits: ${u.visits || 0} · Games: ${u.games || 0}<br>ID: ${esc(u.uid)}
-        <br><button type="button" class="del" data-del="${esc(u.uid)}">Remove from list</button></div>
+        <br>${banned(u.uid) ? `<button type="button" class="del" data-unban="${esc(u.uid)}" style="background:rgba(52,199,154,.15);color:var(--mint)">✅ Unban</button>` : `<button type="button" class="del" data-ban="${esc(u.uid)}">🚫 Ban this device</button>`}
+        <button type="button" class="del" data-del="${esc(u.uid)}" style="background:rgba(255,255,255,.08);color:var(--muted)">Remove from list</button></div>
     </div>`).join("") : `<p class="muted" style="text-align:center;padding:20px">${users.length ? "No player with that name" : "No players yet. Share the link! 🎉"}</p>`;
 }
 $("list").addEventListener("click", (e) => {
-  const d = e.target.closest("[data-del]");
-  if (d) { delId = d.dataset.del; const u = users.find((x) => x.uid === delId); $("c-text").textContent = `${u ? u.name : "This player"} is removed from the list. If they play again, they come back as new.`; $("confirm").hidden = false; return; }
+  const d = e.target.closest("[data-del],[data-ban],[data-unban]");
+  if (d) {
+    const id = d.dataset.del || d.dataset.ban || d.dataset.unban, u = users.find((x) => x.uid === id) || bans.find((x) => x.uid === id) || {};
+    const nm = u.name || "This player";
+    if (d.dataset.ban) ask("Ban " + nm + "?", `${nm}'s device can't create or join online rooms anymore, and stops being counted. You can unban any time.`, "Ban", async () => { await Net.adminBan(id, u.name); bans.push({ uid: id, name: u.name, at: Date.now() }); toast(nm + " is banned"); });
+    else if (d.dataset.unban) ask("Unban " + nm + "?", `${nm}'s device can use online rooms again.`, "Unban", async () => { await Net.adminUnban(id); bans = bans.filter((b) => b.uid !== id); toast(nm + " is unbanned"); });
+    else ask("Remove " + nm + "?", `${nm} is removed from the list. If they play again, they come back as new.`, "Remove", async () => { await Net.adminDelete(id); users = users.filter((x) => x.uid !== id); toast("Removed"); });
+    return;
+  }
   const c = e.target.closest("[data-u]"); if (!c) return;
   openId = openId === c.dataset.u ? null : c.dataset.u; render();
 });
 $("list").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-u]")) { e.preventDefault(); e.target.click(); } });
 $("c-no").onclick = () => ($("confirm").hidden = true);
+function ask(title, text, yes, fn) { $("c-title").textContent = title; $("c-text").textContent = text; $("c-yes").textContent = yes; act = fn; $("confirm").hidden = false; $("c-no").focus(); }
 $("c-yes").onclick = async () => {
   $("confirm").hidden = true;
-  try { await Net.adminDelete(delId); users = users.filter((u) => u.uid !== delId); render(); toast("Removed"); } catch { toast("Couldn't remove"); }
+  try { await act(); render(); } catch { toast("That didn't work. Try again."); }
 };
+$("bans").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-unban]"); if (!b) return;
+  const id = b.dataset.unban, nm = (bans.find((x) => x.uid === id) || {}).name || "This player";
+  ask("Unban " + nm + "?", `${nm}'s device can use online rooms again.`, "Unban", async () => { await Net.adminUnban(id); bans = bans.filter((x) => x.uid !== id); toast(nm + " is unbanned"); });
+});
 $("q").oninput = render; $("sort").onchange = render;
 $("refresh").onclick = load; $("retry").onclick = load;
 $("login").addEventListener("submit", async (e) => {
