@@ -1,0 +1,103 @@
+// =====================================================================
+// FIRESTORE SECURITY RULES – Truth or Dare + Game Night online rooms
+// Copy EVERYTHING into: Firebase console → Firestore Database → Rules → Publish
+//
+// 1) users/{uid}      Truth or Dare accounts (unchanged)
+// 2) rooms/{code}     Game Night online rooms
+//    - anyone signed in (also anonymous guests) can see a room and join it
+//    - only the host can change the game, start rounds or remove players
+//    - players/{uid}   each player edits only their own entry (name, character, ready)
+//    - secrets/{uid}   your secret role: only YOU (and the host's game logic) can read it
+//    - votes/{uid}     your vote: only you write it, only you and the host can read it
+// 3) gnUsers/{uid}    Game Night player count: each phone its own entry, only the admin sees all
+// =====================================================================
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- 1) Truth or Dare accounts (same as before) ----------
+    match /users/{uid} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function validData() {
+        return request.resource.data.keys().hasOnly(["data", "updatedAt"])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() < 500000
+          && request.resource.data.updatedAt is int;
+      }
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner() && validData();
+    }
+
+    // ---------- 2) Game Night rooms ----------
+    match /rooms/{code} {
+      function signedIn() { return request.auth != null; }
+      function isHost() { return signedIn() && resource.data.host == request.auth.uid; }
+      function isMember() {
+        return signedIn() && exists(/databases/$(database)/documents/rooms/$(code)/players/$(request.auth.uid));
+      }
+      // a member may take over as host (when the host left) – but change nothing else
+      function takingOverHost() {
+        return isMember()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["host"])
+          && request.resource.data.host == request.auth.uid;
+      }
+
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.host == request.auth.uid
+        && code.size() == 4;
+      allow update: if isHost() || takingOverHost();
+      allow delete: if isHost();
+
+      function roomHost() {
+        return get(/databases/$(database)/documents/rooms/$(code)).data.host;
+      }
+
+      match /players/{uid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 14;
+        allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == roomHost());
+      }
+
+      match /secrets/{uid} {
+        allow read: if signedIn() && (request.auth.uid == uid || request.auth.uid == roomHost());
+        allow write: if signedIn() && request.auth.uid == roomHost();
+      }
+
+      match /votes/{uid} {
+        allow read: if signedIn() && (request.auth.uid == uid || request.auth.uid == roomHost());
+        allow write: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // ---------- 3) Game Night player count ----------
+    // Each phone writes only its own entry. Only the admin can read the whole list.
+    // ⬇️ Put your admin ID from admin.html here (keep the quotes). More phones: "ID1", "ID2"
+    function isAdmin() {
+      return request.auth != null && request.auth.uid in ["PASTE-YOUR-ADMIN-ID-HERE"];
+    }
+    match /gnUsers/{uid} {
+      function mine() { return request.auth != null && request.auth.uid == uid; }
+      function valid() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(["name", "avatar", "device", "app", "lastSeen", "created", "visits", "games"])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 14
+          && d.avatar is map && d.device is string && d.device.size() <= 40 && d.app is bool
+          && d.visits is int && d.games is int && d.lastSeen == request.time;
+      }
+      allow read: if mine() || isAdmin();
+      allow create: if mine() && valid() && request.resource.data.created == request.time;
+      allow update: if mine() && valid() && request.resource.data.created == resource.data.created;
+      allow delete: if mine() || isAdmin();
+    }
+
+    // ---------- block everything else ----------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

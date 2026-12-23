@@ -136,7 +136,7 @@ $("panels").addEventListener("click", (e) => {
 });
 $("random").onclick = () => { me.avatar = A.random(); renderPreview(true); renderTabs(); };
 $("name").addEventListener("input", (e) => { me.name = e.target.value.trimStart(); $("hint").textContent = "Saved on this phone. Your friends will see it in online rooms."; $("hint").style.color = ""; });
-$("save").onclick = () => {
+$("save").onclick = async () => {
   me.name = $("name").value.trim();
   if (!me.name) { $("hint").textContent = "Type your name first 🙂"; $("hint").style.color = "#ff8aa6"; $("name").focus(); return; }
   A.save(me);
@@ -145,6 +145,9 @@ $("save").onclick = () => {
     const list = JSON.parse(localStorage.getItem("gn_players") || "[]");
     if (!list.some((p) => p.toLowerCase() === me.name.toLowerCase())) { list.unshift(me.name); localStorage.setItem("gn_players", JSON.stringify(list)); }
   } catch {}
+  // count this phone as a player (name + character, no email). Max 2.5 s, then go on anyway.
+  $("save").disabled = true; $("save").textContent = "Saving…";
+  try { await Promise.race([import("./net.js").then((m) => m.Net.syncUser(me)), new Promise((r) => setTimeout(r, 2500))]); } catch {}
   location.href = $("back").getAttribute("href");
 };
 

@@ -681,7 +681,7 @@ const sorted = () => players.slice().sort((a, b) => (a.joinedAt || 0) - (b.joine
 // ---------- start ----------
 async function boot() {
   $("retry").hidden = true; $("load-title").textContent = "Connecting…"; $("load-text").textContent = ""; show("s-load");
-  try { me = await Net.init(); }
+  try { me = await Net.init(); Net.syncUser(profile).catch(() => {}); }
   catch (e) { console.warn(e); return fail("Can't connect", "Check your internet connection and try again. Online rooms need internet the whole time."); }
 
   const wanted = (params.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);

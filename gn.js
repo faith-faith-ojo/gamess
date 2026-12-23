@@ -373,6 +373,8 @@ window.GN = (function () {
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
   // a game started: remember it for the hub and count a game for every player
   function played(game, players) {
+    // one more game on this phone (sent to the player count later)
+    try { localStorage.setItem("gn_pending_games", String((parseInt(localStorage.getItem("gn_pending_games") || "0", 10) || 0) + 1)); } catch {}
     if (game) {
       const r = readJSON("gn_recent", []).filter((x) => x.game !== game);
       r.unshift({ game, at: Date.now() }); writeJSON("gn_recent", r.slice(0, 6));

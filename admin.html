@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#120b1f" />
+  <title>Admin · Game Night</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="favicon-64.png" type="image/png" sizes="64x64" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <style>
+    @font-face { font-family: "Bagel Fat One"; src: url(bagel-fat-one.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 800; src: url(nunito-800.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Nunito"; font-weight: 900; src: url(nunito-900.woff2) format("woff2"); font-display: swap; }
+    :root { --bg1: #120b1f; --bg2: #3a1238; --text: #f4eefc; --muted: #b9adc9; --surface: rgba(255,255,255,.07); --surface2: rgba(255,255,255,.12);
+            --edge: rgba(255,255,255,.14); --yellow: #e6b85c; --pink: #ff4f7b; --mint: #34c79a; --ink: #16101f; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: #120b1f; }
+    body { min-height: 100vh; font-family: "Nunito", system-ui, sans-serif; font-weight: 800; color: var(--text);
+           background: linear-gradient(160deg, var(--bg1), var(--bg2)) fixed; -webkit-tap-highlight-color: transparent; }
+    main { max-width: 460px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;
+           padding: calc(env(safe-area-inset-top) + 18px) 22px calc(env(safe-area-inset-bottom) + 24px); animation: inn .35s ease both; }
+    @keyframes inn { from { opacity: 0; transform: translateY(14px); } }
+    .big { font-family: "Bagel Fat One", "Arial Black", sans-serif; font-weight: 400; line-height: 1.05; }
+    .label { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+    .muted { color: var(--muted); }
+    .back { color: var(--muted); text-decoration: none; font-size: 15px; padding: 10px 0; align-self: flex-start; }
+    .panel { background: var(--surface); border: 1.5px solid var(--edge); border-radius: 20px; padding: 6px 16px; display: flex; flex-direction: column; }
+    .item { display: flex; align-items: center; gap: 14px; min-height: 68px; border-bottom: 1.5px solid var(--edge); }
+    .item:last-child { border-bottom: none; }
+    .item .ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--surface2); font-size: 20px; }
+    .item .t { flex: 1; font-size: 17px; }
+    .item .t small { display: block; font-size: 13px; color: var(--muted); }
+    button { font: inherit; color: inherit; border: none; cursor: pointer; background: none; }
+    .sw { flex: none; position: relative; width: 58px; height: 34px; border-radius: 999px; background: var(--surface2); transition: background .2s; }
+    .sw::after { content: ""; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+    .sw[aria-checked="true"] { background: var(--mint); }
+    .sw[aria-checked="true"]::after { transform: translateX(24px); }
+    .sw:focus-visible, .test:focus-visible, .btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+    .test { min-height: 40px; padding: 0 12px; border-radius: 10px; background: var(--surface2); font-size: 13px; }
+    .themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .themes button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; border-radius: 14px; border: 2px solid transparent; font-size: 13px; }
+    .themes button i { width: 100%; height: 46px; border-radius: 10px; position: relative; overflow: hidden; }
+    .themes button i::after { content: ""; position: absolute; width: 26px; height: 26px; border-radius: 50%; right: -6px; top: -6px; background: var(--o); opacity: .8; filter: blur(4px); }
+    .themes button[aria-checked="true"] { border-color: var(--yellow); background: rgba(230,184,92,.1); color: var(--yellow); }
+    .themes button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+    .btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; border-radius: 18px; font-size: 17px; font-weight: 900; }
+    .btn.danger { background: rgba(255,79,123,.14); color: #ff8aa6; border: 1.5px solid rgba(255,79,123,.4); }
+    .btn.ghost { background: var(--surface2); }
+    .btn.pink { background: var(--pink); color: var(--ink); }
+    .modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(8,4,14,.7); }
+    .modal[hidden] { display: none; }
+    .modal-box { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; padding: 22px 18px calc(env(safe-area-inset-bottom) + 18px); border-radius: 26px; background: #1d1428; border: 1.5px solid var(--edge); }
+    .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%); padding: 12px 18px; border-radius: 14px; background: #2a1d3a; border: 1.5px solid var(--edge); font-size: 15px; }
+    .toast[hidden] { display: none; }
+    .prof { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 20px; background: var(--surface); border: 1.5px solid var(--edge); }
+    .prof b { display: block; font-size: 20px; }
+    .prof small { color: var(--muted); font-size: 13px; }
+    .prof a { margin-left: auto; padding: 10px 14px; border-radius: 12px; background: var(--surface2); color: var(--text); text-decoration: none; font-size: 14px; white-space: nowrap; }
+    .vol { display: flex; align-items: center; gap: 12px; min-height: 60px; border-bottom: 1.5px solid var(--edge); }
+    .vol span { font-size: 18px; width: 24px; text-align: center; }
+    .vol input { flex: 1; accent-color: var(--yellow); height: 30px; }
+    .vol b { width: 44px; text-align: right; font-size: 14px; color: var(--muted); }
+    .data { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+    .data div { padding: 12px 8px; border-radius: 14px; background: rgba(0,0,0,.2); text-align: center; }
+    .data b { display: block; font-size: 22px; color: var(--yellow); }
+    .data span { font-size: 12px; color: var(--muted); }
+    .clear { display: flex; align-items: center; gap: 12px; min-height: 58px; width: 100%; border-bottom: 1.5px solid var(--edge); text-align: left; font-size: 16px; }
+    .clear:last-child { border-bottom: none; }
+    .clear small { display: block; font-size: 13px; color: var(--muted); }
+    .clear .go { margin-left: auto; color: var(--muted); font-size: 22px; }
+    .clear:focus-visible, .prof a:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+    .about { text-align: center; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    [hidden] { display: none !important; }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+    .grid div { padding: 14px 8px; border-radius: 16px; background: var(--surface); border: 1.5px solid var(--edge); text-align: center; }
+    .grid b { display: block; font-size: 28px; color: var(--yellow); font-family: "Bagel Fat One", sans-serif; font-weight: 400; }
+    .grid span { font-size: 12px; color: var(--muted); }
+    .dev { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+    .dev span { width: 120px; }
+    .dev i { flex: 1; height: 12px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+    .dev i em { display: block; height: 100%; background: var(--yellow); border-radius: 6px; }
+    .dev b { width: 28px; text-align: right; }
+    .tools { display: flex; gap: 8px; }
+    .tools input, .tools select { min-width: 0; height: 46px; border-radius: 12px; border: 1.5px solid var(--edge); background: rgba(0,0,0,.25); color: var(--text); font: inherit; font-size: 15px; padding: 0 12px; }
+    .tools input { flex: 1; }
+    .user { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 18px; background: var(--surface); border: 1.5px solid var(--edge); text-align: left; width: 100%; }
+    .user .row { display: flex; align-items: center; gap: 12px; }
+    .user .who { flex: 1; min-width: 0; }
+    .user .who b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .user .who small { display: block; font-size: 13px; color: var(--muted); }
+    .user .num { text-align: right; font-size: 13px; color: var(--muted); white-space: nowrap; }
+    .user .num b { display: block; font-size: 18px; color: var(--text); }
+    .user .more { display: none; font-size: 13px; color: var(--muted); line-height: 1.6; border-top: 1.5px solid var(--edge); padding-top: 8px; }
+    .user.open .more { display: block; }
+    .user .del { margin-top: 6px; min-height: 40px; padding: 0 14px; border-radius: 10px; background: rgba(255,79,123,.14); color: #ff8aa6; font-size: 14px; }
+    .online { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--mint); margin-right: 4px; }
+    .idbox { padding: 14px; border-radius: 14px; background: rgba(0,0,0,.3); font-family: ui-monospace, monospace; font-size: 15px; word-break: break-all; text-align: center; user-select: all; }
+    .steps { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+    .steps b { color: var(--text); }
+    .user:focus-visible, .tools input:focus-visible, .tools select:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+  </style>
+  <script src="gn.js"></script>
+  <script src="avatar.js"></script>
+  <script src="avatar.js"></script>
+</head>
+<body>
+<main>
+  <a class="back" href="settings.html">‹ Settings</a>
+  <h1 class="big" style="font-size:42px">Players</h1>
+  <p class="muted" style="font-size:14px;margin-top:-8px">Admin · only you can see this page</p>
+
+  <div id="loading" class="panel" style="padding:24px;text-align:center"><p class="muted">Loading players…</p></div>
+
+  <!-- this phone isn't an admin yet -->
+  <div id="notadmin" hidden style="display:flex;flex-direction:column;gap:14px">
+    <div class="panel" style="padding:18px;gap:12px">
+      <p style="font-size:18px">🔒 This phone isn't an admin yet</p>
+      <p class="muted" style="font-size:14px;line-height:1.5">Your phone's admin ID:</p>
+      <div class="idbox" id="myid">…</div>
+      <button type="button" class="btn ghost" id="copy">Copy ID</button>
+    </div>
+    <div class="panel" style="padding:18px">
+      <div class="steps">
+        <p><b>1.</b> Tap <b>Copy ID</b> above.</p>
+        <p><b>2.</b> Open the file <b>firestore.rules</b> → find <b>PASTE-YOUR-ADMIN-ID-HERE</b> → replace it with your ID (keep the quotes).</p>
+        <p><b>3.</b> Firebase console → <b>Firestore Database</b> → <b>Rules</b> → paste everything → <b>Publish</b>.</p>
+        <p><b>4.</b> Come back here and pull down to reload.</p>
+        <p style="font-size:13px">⚠️ The ID belongs to this browser. Always open the admin page the same way (e.g. in Safari). The home-screen app on iPhone has a different ID.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="err" class="panel" hidden style="padding:18px;gap:10px"><p id="err-text"></p><button type="button" class="btn ghost" id="retry">Try again</button></div>
+
+  <!-- dashboard -->
+  <div id="dash" hidden style="display:flex;flex-direction:column;gap:16px">
+    <div class="grid" id="grid"></div>
+    <p class="label">Devices</p>
+    <div class="panel" style="padding:14px 16px;gap:10px" id="devs"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><p class="label">All players</p><button type="button" class="test" id="refresh">↻ Refresh</button></div>
+    <div class="tools">
+      <input id="q" placeholder="Search a name…" aria-label="Search a name" autocomplete="off" />
+      <select id="sort" aria-label="Sort">
+        <option value="seen">Last seen</option><option value="new">Newest</option><option value="games">Most games</option><option value="name">Name</option>
+      </select>
+    </div>
+    <div id="list" style="display:flex;flex-direction:column;gap:8px"></div>
+    <p class="muted" style="font-size:12px;text-align:center;line-height:1.5">One entry = one phone/browser. The same person on two phones shows up twice.<br>Names are what players typed themselves.</p>
+  </div>
+</main>
+<div class="modal" id="confirm" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="c-title">
+    <p class="big" id="c-title" style="font-size:26px;text-align:center">Remove player?</p>
+    <p class="muted" id="c-text" style="text-align:center;line-height:1.45"></p>
+    <button class="btn pink" id="c-yes">Remove</button>
+    <button class="btn ghost" id="c-no">Cancel</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module">
+import { Net } from "./net.js";
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), 2200); }
+const ago = (t) => {
+  if (!t) return "–";
+  const m = Math.round((Date.now() - t) / 60000);
+  return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : m < 60 * 24 * 60 ? Math.round(m / 1440) + " d ago" : new Date(t).toLocaleDateString();
+};
+const when = (t) => (t ? new Date(t).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "–");
+let users = [], openId = null, delId = null;
+
+function view(id) { ["loading", "notadmin", "err", "dash"].forEach((x) => ($(x).hidden = x !== id)); }
+
+async function load() {
+  view("loading");
+  let me;
+  try { me = await Net.init(); }
+  catch { $("err-text").textContent = "Can't connect. Check your internet."; return view("err"); }
+  try { users = await Net.listUsers(); }
+  catch (e) {
+    if (String(e && (e.code || e.message)).includes("permission")) { $("myid").textContent = me; return view("notadmin"); }
+    $("err-text").textContent = "Something went wrong: " + (e && e.message ? e.message : e); return view("err");
+  }
+  render(); view("dash");
+}
+
+function render() {
+  const now = Date.now(), d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const today = d0.getTime(), week = now - 7 * 864e5;
+  const n = (f) => users.filter(f).length;
+  const stats = [
+    [users.length, "players in total"], [n((u) => u.created >= today), "new today"], [n((u) => u.created >= week), "new this week"],
+    [n((u) => u.lastSeen >= today), "active today"], [n((u) => u.lastSeen >= week), "active this week"], [users.reduce((a, u) => a + (u.games || 0), 0), "games played"],
+  ];
+  $("grid").innerHTML = stats.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("");
+  const by = {}; users.forEach((u) => { const k = (u.device || "Other · ?").split(" · ")[0]; by[k] = (by[k] || 0) + 1; });
+  const max = Math.max(1, ...Object.values(by));
+  $("devs").innerHTML = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
+    `<div class="dev"><span>${{ iPhone: "📱", iPad: "📱", Android: "🤖", Windows: "💻", Mac: "💻", Linux: "💻" }[k] || "❓"} ${esc(k)}</span><i><em style="width:${(v / max) * 100}%"></em></i><b>${v}</b></div>`).join("")
+    + `<p class="muted" style="font-size:13px">📲 Installed as app: ${n((u) => u.app)} · 🌐 In the browser: ${n((u) => !u.app)}</p>`;
+  const q = $("q").value.trim().toLowerCase(), s = $("sort").value;
+  const list = users.filter((u) => !q || (u.name || "").toLowerCase().includes(q)).sort((a, b) =>
+    s === "new" ? b.created - a.created : s === "games" ? (b.games || 0) - (a.games || 0) : s === "name" ? (a.name || "").localeCompare(b.name || "") : b.lastSeen - a.lastSeen);
+  $("list").innerHTML = list.length ? list.map((u) => `
+    <div class="user ${openId === u.uid ? "open" : ""}" data-u="${esc(u.uid)}" role="button" tabindex="0" aria-expanded="${openId === u.uid}">
+      <div class="row">${GNAvatar.svg(u.avatar || {}, 44, u.name)}
+        <span class="who"><b>${now - u.lastSeen < 5 * 60e3 ? '<span class="online" aria-label="online now"></span>' : ""}${esc(u.name || "?")}</b><small>${esc(u.device || "?")}${u.app ? " · app" : ""} · seen ${ago(u.lastSeen)}</small></span>
+        <span class="num"><b>${u.games || 0}</b>games</span></div>
+      <div class="more">Joined: ${when(u.created)}<br>Last seen: ${when(u.lastSeen)}<br>Visits: ${u.visits || 0} · Games: ${u.games || 0}<br>ID: ${esc(u.uid)}
+        <br><button type="button" class="del" data-del="${esc(u.uid)}">Remove from list</button></div>
+    </div>`).join("") : `<p class="muted" style="text-align:center;padding:20px">${users.length ? "No player with that name" : "No players yet. Share the link! 🎉"}</p>`;
+}
+$("list").addEventListener("click", (e) => {
+  const d = e.target.closest("[data-del]");
+  if (d) { delId = d.dataset.del; const u = users.find((x) => x.uid === delId); $("c-text").textContent = `${u ? u.name : "This player"} is removed from the list. If they play again, they come back as new.`; $("confirm").hidden = false; return; }
+  const c = e.target.closest("[data-u]"); if (!c) return;
+  openId = openId === c.dataset.u ? null : c.dataset.u; render();
+});
+$("list").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-u]")) { e.preventDefault(); e.target.click(); } });
+$("c-no").onclick = () => ($("confirm").hidden = true);
+$("c-yes").onclick = async () => {
+  $("confirm").hidden = true;
+  try { await Net.deleteUser(delId); users = users.filter((u) => u.uid !== delId); render(); toast("Removed"); } catch { toast("Couldn't remove"); }
+};
+$("q").oninput = render; $("sort").onchange = render;
+$("refresh").onclick = load; $("retry").onclick = load;
+$("copy").onclick = async () => { try { await navigator.clipboard.writeText($("myid").textContent); toast("ID copied"); } catch { toast("Press and hold the ID to copy it"); } };
+load();
+</script>
+</body>
+</html>

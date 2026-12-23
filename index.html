@@ -304,6 +304,19 @@
       }
     })();
 
+    // count this phone as a player (only with a character; at most every 30 min unless games were played)
+    window.addEventListener("load", () => {
+      if (localStorage.getItem("gn_delete_pending")) {
+        import("./net.js").then((m) => m.Net.deleteUser()).then(() => localStorage.removeItem("gn_delete_pending")).catch(() => {});
+        return;
+      }
+      const p = GNAvatar.load();
+      if (!p || !p.name || localStorage.getItem("gn_optout")) return;
+      const last = +localStorage.getItem("gn_last_sync") || 0, pend = +localStorage.getItem("gn_pending_games") || 0;
+      if (Date.now() - last < 30 * 60e3 && !pend) return;
+      setTimeout(() => import("./net.js").then((m) => m.Net.syncUser(p)).catch(() => {}), 1500);
+    });
+
     // favorites (⭐) + recently played
     (function () {
       const games = document.querySelector(".games");

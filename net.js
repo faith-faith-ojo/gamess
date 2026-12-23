@@ -105,6 +105,43 @@ async function getVotes(code) {
   return qs.docs.map((d) => ({ uid: d.id, ...d.data() }));
 }
 
+// ---------------------------------------------------------------------
+//  PLAYER COUNT  –  gnUsers/{uid}
+//  Every phone gets an anonymous account. When someone has a character,
+//  we save: name, avatar, device type, first visit, last visit, visits, games.
+//  No email, no location. Only the admin (you) can read the whole list.
+// ---------------------------------------------------------------------
+function deviceLabel() {
+  const ua = navigator.userAgent || "";
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "iPad"
+    : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "Other";
+  const br = /EdgA?\//.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung" : /CriOS|Chrome\//.test(ua) ? "Chrome"
+    : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Browser";
+  return `${os} · ${br}`;
+}
+const isApp = () => !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches) || !!navigator.standalone;
+async function syncUser(profile) {
+  if (!profile || !profile.name || localStorage.getItem("gn_optout")) return;
+  await init();
+  const ref = F.doc(db, "gnUsers", uid());
+  const pending = Math.max(0, parseInt(localStorage.getItem("gn_pending_games") || "0", 10) || 0);
+  const base = { name: String(profile.name).slice(0, 14), avatar: profile.avatar || {}, device: deviceLabel(), app: isApp(), lastSeen: F.serverTimestamp() };
+  const snap = await F.getDoc(ref);
+  if (!snap.exists()) await F.setDoc(ref, { ...base, created: F.serverTimestamp(), visits: 1, games: pending });
+  else await F.updateDoc(ref, { ...base, visits: F.increment(1), games: F.increment(pending) });
+  // take away only what we just sent (a game may have finished meanwhile)
+  const now = parseInt(localStorage.getItem("gn_pending_games") || "0", 10) || 0;
+  localStorage.setItem("gn_pending_games", String(Math.max(0, now - pending)));
+  localStorage.setItem("gn_last_sync", String(Date.now()));
+}
+async function listUsers() {
+  await init();
+  const qs = await F.getDocs(F.collection(db, "gnUsers"));
+  const ms = (t) => (t && t.toMillis ? t.toMillis() : 0);
+  return qs.docs.map((d) => { const x = d.data(); return { uid: d.id, ...x, created: ms(x.created), lastSeen: ms(x.lastSeen) }; });
+}
+async function deleteUser(id) { await init(); await F.deleteDoc(F.doc(db, "gnUsers", id || uid())); }
+
 // the last person leaves: remove the secrets and your own vote too (the host may do that)
 async function cleanRoom(code) {
   try {
@@ -113,4 +150,4 @@ async function cleanRoom(code) {
   } catch {}
   try { await F.deleteDoc(F.doc(db, "rooms", code, "votes", uid())); } catch {}
 }
-export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost, setVote, getVotes, setSecret, getSecret, cleanRoom };
+export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost, setVote, getVotes, setSecret, getSecret, cleanRoom, syncUser, listUsers, deleteUser, deviceLabel };
