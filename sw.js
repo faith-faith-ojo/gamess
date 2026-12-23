@@ -1,7 +1,7 @@
 // Offline support for the Game Night hub.
 // NETWORK FIRST: always get the newest files when online, use the cache only when offline.
 // Change CACHE to a new name after big updates (gn-v2, gn-v3, ...).
-const CACHE = "gn-v21";
+const CACHE = "gn-v22";
 const FILES = [
   "./", "index.html", "manifest.json",
   "icon-192.png", "icon-512.png", "apple-touch-icon.png", "favicon-64.png",

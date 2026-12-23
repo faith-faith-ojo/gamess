@@ -142,6 +142,40 @@ async function listUsers() {
 }
 async function deleteUser(id) { await init(); await F.deleteDoc(F.doc(db, "gnUsers", id || uid())); }
 
+// ---------------------------------------------------------------------
+//  ADMIN LOGIN (only Faith)
+//  A separate Firebase "app" with its own login, so logging in as admin never
+//  touches anyone's player account. The password is checked by Firebase
+//  (not in this code), and the rules only let this account read the list.
+//  You stay logged in until you close the tab or tap "Log out".
+// ---------------------------------------------------------------------
+export const ADMIN_EMAIL = "gamenight-admin@faith-ojo.app";
+let adminAuth = null, adminDb = null;
+async function adminInit() {
+  await init();                                   // loads the Firebase code
+  if (!adminAuth) {
+    const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+    const app = initializeApp(CONFIG, "gn-admin");
+    adminAuth = A.getAuth(app);
+    await A.setPersistence(adminAuth, A.browserSessionPersistence);
+    adminDb = F.getFirestore(app);
+  }
+  await adminAuth.authStateReady();
+  return !!adminAuth.currentUser;
+}
+async function adminLogin(password) {
+  await adminInit();
+  await A.signInWithEmailAndPassword(adminAuth, ADMIN_EMAIL, password);
+}
+async function adminLogout() { await adminInit(); await A.signOut(adminAuth); }
+async function adminList() {
+  await adminInit();
+  const qs = await F.getDocs(F.collection(adminDb, "gnUsers"));
+  const ms = (t) => (t && t.toMillis ? t.toMillis() : 0);
+  return qs.docs.map((d) => { const x = d.data(); return { uid: d.id, ...x, created: ms(x.created), lastSeen: ms(x.lastSeen) }; });
+}
+async function adminDelete(id) { await adminInit(); await F.deleteDoc(F.doc(adminDb, "gnUsers", id)); }
+
 // the last person leaves: remove the secrets and your own vote too (the host may do that)
 async function cleanRoom(code) {
   try {
@@ -150,4 +184,4 @@ async function cleanRoom(code) {
   } catch {}
   try { await F.deleteDoc(F.doc(db, "rooms", code, "votes", uid())); } catch {}
 }
-export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost, setVote, getVotes, setSecret, getSecret, cleanRoom, syncUser, listUsers, deleteUser, deviceLabel };
+export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost, setVote, getVotes, setSecret, getSecret, cleanRoom, syncUser, listUsers, deleteUser, deviceLabel, adminInit, adminLogin, adminLogout, adminList, adminDelete };

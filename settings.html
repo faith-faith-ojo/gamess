@@ -178,6 +178,11 @@
     <button type="button" class="clear" id="share"><span class="ic" aria-hidden="true">📤</span><span>Share Game Night<small>Send the link to your friends</small></span><span class="go" aria-hidden="true">›</span></button>
   </div>
 
+  <p class="label">Admin</p>
+  <div class="panel">
+    <a class="clear" href="admin.html" style="color:inherit;text-decoration:none"><span class="ic" aria-hidden="true">🔐</span><span>Admin · player list<small>Password needed</small></span><span class="go" aria-hidden="true">›</span></a>
+  </div>
+
   <p class="about" id="about">Game Night v<span id="ver"></span> · made by Faith 🌙<br>Settings are saved on this phone only.</p>
 </main>
 
@@ -284,13 +289,6 @@ $("del-me").onclick = () => ask("Delete your data?", "Your entry (name, characte
   try { await (await net()).deleteUser(); toast("Your data was deleted"); }
   catch { toast("Saved. It will be deleted when you're online"); localStorage.setItem("gn_delete_pending", "1"); }
   paint();
-});
-// tap the version 5 times → admin page
-let taps = 0, tapT = 0;
-$("about").addEventListener("click", () => {
-  if (Date.now() - tapT > 1500) taps = 0;
-  taps++; tapT = Date.now();
-  if (taps >= 5) location.href = "admin.html";
 });
 
 // ---- app ----
