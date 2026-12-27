@@ -275,7 +275,26 @@ window.GN = (function () {
   document.addEventListener("visibilitychange", wake);
   document.addEventListener("pointerdown", wake, { passive: true });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wake); else wake();
-  const VERSION = "2.5";
+  const VERSION = "2.6";
+
+  // ---------- game locks (set by the admin; last known state saved on this phone) ----------
+  function lockInfo(game) {
+    const L = readJSON("gn_locks", null);
+    const g = L && L.games && L.games[game];
+    if (!g) return { locked: false };
+    if (L.uid && (g.players || []).includes(L.uid)) return { locked: true, code: false };
+    if (g.all) {
+      if (g.hasCode && L.unlocked && L.unlocked[game] === g.codeV) return { locked: false };
+      return { locked: true, code: !!g.hasCode };
+    }
+    return { locked: false };
+  }
+  // a locked game page sends you back to the hub
+  function guard() {
+    const game = document.body && document.body.dataset.game;
+    if (game && lockInfo(game).locked) location.replace("index.html?locked=" + encodeURIComponent(game));
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", guard); else guard();
 
   // ---------- your own questions ----------
   //  saved per game in localStorage "gn_custom_<game>" as a list of lines
@@ -393,6 +412,6 @@ window.GN = (function () {
   const stats = () => readJSON("gn_stats", {});
   const recent = () => readJSON("gn_recent", []);
 
-  return { VERSION, vol, get, set: setLook, buzz, play: playAll, coin, coinSetup, confetti, THEMES, DEFAULTS,
+  return { VERSION, lockInfo, vol, get, set: setLook, buzz, play: playAll, coin, coinSetup, confetti, THEMES, DEFAULTS,
            custom, customGet, customSet, editCustom, mineLabel, played, stat, stats, recent };
 })();

@@ -681,7 +681,7 @@ const sorted = () => players.slice().sort((a, b) => (a.joinedAt || 0) - (b.joine
 // ---------- start ----------
 async function boot() {
   $("retry").hidden = true; $("load-title").textContent = "Connecting…"; $("load-text").textContent = ""; show("s-load");
-  try { me = await Net.init(); Net.syncUser(profile).catch(() => {}); }
+  try { me = await Net.init(); Net.syncUser(profile).catch(() => {}); Net.getLocks().then(() => render()).catch(() => {}); }
   catch (e) { console.warn(e); return fail("Can't connect", "Check your internet connection and try again. Online rooms need internet the whole time."); }
 
   const wanted = (params.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
@@ -785,6 +785,10 @@ function render() {
   checkHost();
   const g = gameById(room.game);
   document.documentElement.style.setProperty("--accent", g ? g.color : "#6f95ff");
+  if (room.phase !== "lobby" && g && GN.lockInfo(g.id).locked) {
+    $("load-title").textContent = "🔒 Locked"; $("load-text").textContent = `${g.name} is locked for you. Wait here, you're back in when the host returns to the lobby.`;
+    $("retry").hidden = true; return show("s-load");
+  }
   if (room.phase === "rules") return renderRules(g, mine);
   if (room.phase === "playing") return renderPlay(g);
   renderLobby(g);
@@ -824,12 +828,14 @@ function renderLobby(g) {
   $("guest-wait").hidden = isHost();
   $("start").hidden = !isHost();
   if (isHost()) {
-    $("games").innerHTML = ONLINE_GAMES.map((x) =>
-      `<button type="button" class="game" style="--c:${x.color}" data-game="${x.id}" aria-pressed="${room.game === x.id}"><span>${x.name}<small>${x.note} · ${x.min}+ players</small></span><i></i></button>`).join("");
+    $("games").innerHTML = ONLINE_GAMES.map((x) => {
+      const lk = GN.lockInfo(x.id).locked;
+      return `<button type="button" class="game" style="--c:${x.color};${lk ? "opacity:.5;filter:grayscale(.7)" : ""}" data-game="${x.id}" ${lk ? 'data-locked="1"' : ""} aria-pressed="${room.game === x.id}"><span>${x.name}<small>${lk ? "🔒 Locked" : `${x.note} · ${x.min}+ players`}</small></span><i></i></button>`;
+    }).join("");
     renderSettings();
-    const enough = g && list.length >= g.min;
-    $("start").disabled = !enough;
-    $("start").textContent = !g ? "Pick a game first" : enough ? `Start ${g.name}` : `${g.name} needs ${g.min}+ players`;
+    const enough = g && list.length >= g.min, glk = g && GN.lockInfo(g.id).locked;
+    $("start").disabled = !enough || glk;
+    $("start").textContent = !g ? "Pick a game first" : glk ? `🔒 ${g.name} is locked` : enough ? `Start ${g.name}` : `${g.name} needs ${g.min}+ players`;
   } else {
     $("mlt-settings").hidden = true; $("imp-settings").hidden = true; $("par-settings").hidden = true;
     const host = list.find((p) => p.uid === room.host);
@@ -844,6 +850,7 @@ function renderLobby(g) {
 }
 $("games").addEventListener("click", (e) => {
   const b = e.target.closest("[data-game]"); if (!b || !isHost()) return;
+  if (b.dataset.locked) return toast("🔒 This game is locked");
   Net.updateRoom(code, { game: b.dataset.game }).catch(() => toast("Couldn't change the game"));
 });
 $("start").onclick = () => {

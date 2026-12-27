@@ -147,6 +147,36 @@ async function listUsers() {
 async function deleteUser(id) { await init(); await F.deleteDoc(F.doc(db, "gnUsers", id || uid())); }
 
 // ---------------------------------------------------------------------
+//  GAME LOCKS
+//  gnConfig/locks (everyone can read):  { games: { imposter: { all, hasCode, codeV, players: [uid] } } }
+//  gnCodes/codes (only admin):           { imposter: "PARTY1" }
+//  gnUnlocks/{uid}/games/{game}:          { v, code }  – Firebase only accepts it if the code is right
+//  The result is saved on the phone (gn_locks) so locks also work offline.
+// ---------------------------------------------------------------------
+async function getLocks() {
+  await init();
+  const snap = await F.getDoc(F.doc(db, "gnConfig", "locks"));
+  const games = (snap.exists() && snap.data().games) || {};
+  const unlocked = {};
+  await Promise.all(Object.entries(games).filter(([, g]) => g.all && g.hasCode).map(async ([id]) => {
+    try { const u = await F.getDoc(F.doc(db, "gnUnlocks", uid(), "games", id)); if (u.exists()) unlocked[id] = u.data().v; } catch {}
+  }));
+  const L = { games, unlocked, uid: uid(), at: Date.now() };
+  try { localStorage.setItem("gn_locks", JSON.stringify(L)); } catch {}
+  return L;
+}
+// try an unlock code: true = right code
+async function tryCode(game, code) {
+  await init();
+  const L = await getLocks(); const g = L.games[game];
+  if (!g || !g.hasCode) return false;
+  try { await F.setDoc(F.doc(db, "gnUnlocks", uid(), "games", game), { v: g.codeV, code: String(code).trim().toUpperCase() }); }
+  catch { return false; }
+  await getLocks();
+  return true;
+}
+
+// ---------------------------------------------------------------------
 //  ADMIN LOGIN (only Faith)
 //  A separate Firebase "app" with its own login, so logging in as admin never
 //  touches anyone's player account. The password is checked by Firebase
@@ -181,6 +211,17 @@ async function adminList() {
 async function adminDelete(id) { await adminInit(); await F.deleteDoc(F.doc(adminDb, "gnUsers", id)); }
 async function adminBan(id, name) { await adminInit(); await F.setDoc(F.doc(adminDb, "gnBans", id), { name: name || "?", at: Date.now() }); }
 async function adminUnban(id) { await adminInit(); await F.deleteDoc(F.doc(adminDb, "gnBans", id)); }
+async function adminGetLocks() {
+  await adminInit();
+  const [c, k] = await Promise.all([F.getDoc(F.doc(adminDb, "gnConfig", "locks")), F.getDoc(F.doc(adminDb, "gnCodes", "codes"))]);
+  return { games: (c.exists() && c.data().games) || {}, codes: k.exists() ? k.data() : {} };
+}
+async function adminSaveLocks(games) { await adminInit(); await F.setDoc(F.doc(adminDb, "gnConfig", "locks"), { games }); }
+async function adminSetCode(game, code) {
+  await adminInit();
+  if (code) await F.setDoc(F.doc(adminDb, "gnCodes", "codes"), { [game]: code }, { merge: true });
+  else await F.setDoc(F.doc(adminDb, "gnCodes", "codes"), { [game]: F.deleteField() }, { merge: true });
+}
 async function adminBans() { await adminInit(); const qs = await F.getDocs(F.collection(adminDb, "gnBans")); return qs.docs.map((d) => ({ uid: d.id, ...d.data() })); }
 
 // the last person leaves: remove the secrets and your own vote too (the host may do that)
@@ -191,4 +232,4 @@ async function cleanRoom(code) {
   } catch {}
   try { await F.deleteDoc(F.doc(db, "rooms", code, "votes", uid())); } catch {}
 }
-export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost, setVote, getVotes, setSecret, getSecret, cleanRoom, syncUser, listUsers, deleteUser, deviceLabel, adminInit, adminLogin, adminLogout, adminList, adminDelete, adminBan, adminUnban, adminBans, amBanned };
+export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost, setVote, getVotes, setSecret, getSecret, cleanRoom, syncUser, listUsers, deleteUser, deviceLabel, adminInit, adminLogin, adminLogout, adminList, adminDelete, adminBan, adminUnban, adminBans, amBanned, getLocks, tryCode, adminGetLocks, adminSaveLocks, adminSetCode };
