@@ -1,7 +1,7 @@
 // Offline support for the Game Night hub.
 // NETWORK FIRST: always get the newest files when online, use the cache only when offline.
 // Change CACHE to a new name after big updates (gn-v2, gn-v3, ...).
-const CACHE = "gn-v25";
+const CACHE = "gn-v26";
 const FILES = [
   "./", "index.html", "manifest.json",
   "icon-192.png", "icon-512.png", "apple-touch-icon.png", "favicon-64.png",
@@ -10,7 +10,8 @@ const FILES = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
+  // "reload" = skip the browser's own cache, so a new version really gets the new files
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))));
   self.skipWaiting();
 });
 
@@ -27,12 +28,14 @@ self.addEventListener("fetch", (e) => {
   // only handle files inside this repo's folder (not Truth or Dare, not other sites)
   if (url.origin !== self.location.origin || !url.pathname.startsWith(new URL("./", self.location).pathname)) return;
   e.respondWith(
-    fetch(e.request)
+    // "no-cache" = always ask GitHub if the file changed (GitHub otherwise lets phones keep
+    // old files for ~10 minutes, so a normal refresh didn't show updates)
+    fetch(url.href, { cache: "no-cache", credentials: "same-origin" })
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));
         return res;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(e.request).then((r) => r || caches.match(url.pathname.endsWith("/") ? "index.html" : url.pathname.split("/").pop())))
   );
 });
