@@ -152,6 +152,11 @@ $("save").onclick = async () => {
 };
 
 $("name").value = me.name || "";
+// your name is your username (set when you created the account)
+try {
+  const acc = JSON.parse(localStorage.getItem("gn_account") || "null");
+  if (acc && acc.username) { me.name = acc.username; $("name").value = acc.username; $("name").readOnly = true; $("name").title = "Your username"; $("name").style.opacity = ".8"; }
+} catch {}
 renderPreview(false);
 renderTabs();
 </script>

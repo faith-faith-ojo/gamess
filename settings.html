@@ -160,15 +160,11 @@
     </div>
   </div>
 
-  <p class="label">Privacy</p>
+  <p class="label">Account &amp; privacy</p>
   <div class="panel" style="padding:14px 16px 6px">
-    <p class="muted" style="font-size:14px;line-height:1.5">To count players, Game Night saves your <b style="color:var(--text)">character name, avatar, device type</b> (like “iPhone · Safari”) and <b style="color:var(--text)">when you play and how many games</b>. No email, no location, nothing else. Only the owner of Game Night can see the list.</p>
-    <div class="item">
-      <span class="ic" aria-hidden="true">📊</span>
-      <span class="t" id="count-l">Count me as a player<small id="count-sub">You show up in the player count</small></span>
-      <button type="button" class="sw" id="count" role="switch" aria-labelledby="count-l"></button>
-    </div>
-    <button type="button" class="clear" id="del-me"><span class="ic" aria-hidden="true">🧹</span><span>Delete my data<small>Removes you from the player list</small></span><span class="go" aria-hidden="true">›</span></button>
+    <p class="muted" style="font-size:14px;line-height:1.5">You're logged in as <b style="color:var(--text)" id="acc-name">…</b>. Game Night saves your <b style="color:var(--text)">username, character, device type</b> (like “iPhone · Safari”) and <b style="color:var(--text)">when you play</b>. No email, no location. Your password is stored scrambled: nobody can read it, not even the admin.</p>
+    <button type="button" class="clear" id="logout"><span class="ic" aria-hidden="true">🚪</span><span>Log out<small>You can log in again on any phone</small></span><span class="go" aria-hidden="true">›</span></button>
+    <button type="button" class="clear" id="del-acc"><span class="ic" aria-hidden="true">🧹</span><span>Delete my account<small>Removes your account and your data</small></span><span class="go" aria-hidden="true">›</span></button>
   </div>
 
   <p class="label">App</p>
@@ -190,7 +186,7 @@
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="c-title">
     <p class="big" id="c-title" style="font-size:26px;text-align:center">Are you sure?</p>
     <p class="muted" id="c-text" style="text-align:center;line-height:1.45"></p>
-    <button class="btn pink" id="c-yes">Yes, delete</button>
+    <button class="btn pink" id="c-yes">Yes</button>
     <button class="btn ghost" id="c-no">Cancel</button>
   </div>
 </div>
@@ -227,9 +223,7 @@ function paint() {
   const mine = CUSTOM.reduce((n, g) => n + count("gn_custom_" + g), 0);
   $("data").innerHTML = `<div><b>${count("gn_players")}</b><span>saved players</span></div><div><b>${mine}</b><span>own questions</span></div><div><b>${count("gn_stats")}</b><span>players with stats</span></div>`;
   $("ver").textContent = GN.VERSION;
-  const counted = !localStorage.getItem("gn_optout");
-  $("count").setAttribute("aria-checked", counted);
-  $("count-sub").textContent = counted ? "You show up in the player count" : "Off: nothing about you is saved";
+
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   $("install").querySelector("small").textContent = standalone ? "Already installed ✓" : "Put it on your home screen like a real app";
 }
@@ -273,22 +267,19 @@ $("c-all").onclick = () => ask("Reset everything?", "Players, scores, stats, you
   location.reload();
 });
 
-// ---- privacy ----
+// ---- account ----
 const net = () => import("./net.js").then((m) => m.Net);
-$("count").onclick = async () => {
-  if (localStorage.getItem("gn_optout")) {
-    localStorage.removeItem("gn_optout"); paint(); toast("You're counted again");
-    const p = GNAvatar.load(); if (p && p.name) net().then((N) => N.syncUser(p)).catch(() => {});
-  } else {
-    localStorage.setItem("gn_optout", "1"); paint(); toast("Off. Your entry was removed");
-    net().then((N) => N.deleteUser()).catch(() => {});
+try { $("acc-name").textContent = "@" + (JSON.parse(localStorage.getItem("gn_account") || "{}").username || "?"); } catch {}
+$("logout").onclick = () => ask("Log out?", "You can log in again with your username and password on any phone.", async () => {
+  try { await (await net()).logOut(); } catch {}
+  location.replace("login.html");
+});
+$("del-acc").onclick = () => ask("Delete your account?", "Your account, character and data are deleted for good. Your username becomes free for others.", async () => {
+  try { await (await net()).deleteMyAccount(); location.replace("login.html"); }
+  catch (e) {
+    if (String(e && e.code).includes("recent-login")) toast("For safety: log out, log in again, then delete");
+    else toast("Couldn't delete. Check your internet.");
   }
-};
-$("del-me").onclick = () => ask("Delete your data?", "Your entry (name, character, device, play times) is removed from the player list, and you won't be counted anymore. You can turn counting back on any time.", async () => {
-  localStorage.setItem("gn_optout", "1");
-  try { await (await net()).deleteUser(); toast("Your data was deleted"); }
-  catch { toast("Saved. It will be deleted when you're online"); localStorage.setItem("gn_delete_pending", "1"); }
-  paint();
 });
 
 // ---- app ----

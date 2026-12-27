@@ -1,7 +1,9 @@
 // =====================================================================
 // GAME NIGHT – ONLINE ROOMS (Firebase)
 // Same Firebase project as Truth or Dare ("truth-or-dare-565fa").
-// Friends sign in anonymously: no account needed.
+// Players log in with a USERNAME + PASSWORD (no email). Inside Firebase the username
+// becomes "username@players.gamenight.app". Firebase stores passwords scrambled:
+// nobody can read them, not even the admin.
 //
 // Database layout (Firestore):
 //   rooms/{CODE}                 host, phase, game, round, createdAt, expireAt
@@ -21,20 +23,88 @@ const CONFIG = {
 };
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I – easy to read aloud
 
-let A, F, auth, db;
+let A, F, auth, db, initializeApp;
 
-async function init() {
+// load Firebase. Game Night uses its own Firebase "app" ("gn"), so its login never mixes
+// with the Truth or Dare login on the same website.
+async function load() {
   if (!db) {
-    const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+    ({ initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`));
     A = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
     F = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-    const app = initializeApp(CONFIG);
+    const app = initializeApp(CONFIG, "gn");
     auth = A.getAuth(app);
     db = F.getFirestore(app);
   }
   await auth.authStateReady();
-  if (!auth.currentUser) await A.signInAnonymously(auth);
+}
+// everything online needs a logged-in player
+async function init() {
+  await load();
+  if (!auth.currentUser) throw new Error("nologin");
   return auth.currentUser.uid;
+}
+
+// ---------------------------------------------------------------------
+//  ACCOUNTS (username + password)
+// ---------------------------------------------------------------------
+export const USERNAME_RE = /^[A-Za-z0-9_.]{3,14}$/;
+const mail = (u) => `${String(u).trim().toLowerCase()}@players.gamenight.app`;
+function saveAccount(id, username, avatar) {
+  localStorage.setItem("gn_account", JSON.stringify({ uid: id, username }));
+  let p = {}; try { p = JSON.parse(localStorage.getItem("gn_profile") || "{}") || {}; } catch {}
+  localStorage.setItem("gn_profile", JSON.stringify({ name: username, avatar: avatar || p.avatar || {} }));
+}
+async function signUp(username, password) {
+  await load();
+  const u = String(username).trim();
+  if (!USERNAME_RE.test(u)) throw Object.assign(new Error("badname"), { code: "badname" });
+  const cred = await A.createUserWithEmailAndPassword(auth, mail(u), password);
+  const id = cred.user.uid;
+  await F.setDoc(F.doc(db, "gnUsers", id), {
+    name: u, username: u, avatar: {}, device: deviceLabel(), app: isApp(),
+    created: F.serverTimestamp(), lastSeen: F.serverTimestamp(), visits: 1, games: 0,
+  });
+  saveAccount(id, u, {});
+  return { uid: id, username: u };
+}
+async function logIn(username, password) {
+  await load();
+  const cred = await A.signInWithEmailAndPassword(auth, mail(username), password);
+  const id = cred.user.uid;
+  if (await amBanned()) { await A.signOut(auth); throw Object.assign(new Error("banned"), { code: "banned", uid: id }); }
+  let d = null; try { const s = await F.getDoc(F.doc(db, "gnUsers", id)); d = s.exists() ? s.data() : null; } catch {}
+  const name = (d && d.username) || String(username).trim();
+  saveAccount(id, name, d && d.avatar);
+  return { uid: id, username: name };
+}
+async function logOut() {
+  await load();
+  await A.signOut(auth);
+  ["gn_account", "gn_profile", "gn_last_sync", "gn_locks", "gn_access"].forEach((k) => localStorage.removeItem(k));
+}
+async function whoami() { await load(); return auth.currentUser ? auth.currentUser.uid : null; }
+// delete your own account and your entry (Firebase may ask you to log in again first)
+async function deleteMyAccount() {
+  await init();
+  try { await F.deleteDoc(F.doc(db, "gnUsers", uid())); } catch {}
+  await auth.currentUser.delete();
+  ["gn_account", "gn_profile", "gn_last_sync", "gn_locks", "gn_access"].forEach((k) => localStorage.removeItem(k));
+}
+// call back as soon as the admin bans this account (also while playing)
+async function watchBan(cb) {
+  await init();
+  return F.onSnapshot(F.doc(db, "gnBans", uid()), (s) => { if (s.exists()) cb(); }, () => {});
+}
+// approval: is it switched on, and is this account approved?
+async function getAccess() {
+  await init();
+  let approval = false, approved = false;
+  try { const s = await F.getDoc(F.doc(db, "gnConfig", "settings")); approval = !!(s.exists() && s.data().approval); } catch {}
+  try { approved = (await F.getDoc(F.doc(db, "gnApproved", uid()))).exists(); } catch {}
+  const r = { approval, approved, ok: !approval || approved };
+  localStorage.setItem("gn_access", JSON.stringify(r));
+  return r;
 }
 
 const uid = () => auth.currentUser.uid;
@@ -55,6 +125,8 @@ function playerData(profile, extra) {
 }
 
 async function createRoom(profile) {
+  if (await amBanned()) throw new Error("banned");
+  if (!(await getAccess()).ok) throw new Error("approval");
   for (let tries = 0; tries < 8; tries++) {
     const code = newCode();
     const snap = await F.getDoc(roomRef(code));
@@ -70,7 +142,11 @@ async function createRoom(profile) {
   throw new Error("busy");
 }
 
+// is this phone banned by the admin?
+async function amBanned() { try { return (await F.getDoc(F.doc(db, "gnBans", uid()))).exists(); } catch { return false; } }
 async function joinRoom(code, profile) {
+  if (await amBanned()) throw new Error("banned");
+  if (!(await getAccess()).ok) throw new Error("approval");
   const snap = await F.getDoc(roomRef(code));
   if (!snap.exists()) throw new Error("notfound");
   const mine = await F.getDoc(playerRef(code, uid()));
@@ -121,11 +197,13 @@ function deviceLabel() {
 }
 const isApp = () => !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches) || !!navigator.standalone;
 async function syncUser(profile) {
-  if (!profile || !profile.name || localStorage.getItem("gn_optout")) return;
+  let acc = null; try { acc = JSON.parse(localStorage.getItem("gn_account") || "null"); } catch {}
+  if (!acc || !acc.username) return;
+  profile = { ...(profile || {}), name: acc.username };
   await init();
   const ref = F.doc(db, "gnUsers", uid());
   const pending = Math.max(0, parseInt(localStorage.getItem("gn_pending_games") || "0", 10) || 0);
-  const base = { name: String(profile.name).slice(0, 14), avatar: profile.avatar || {}, device: deviceLabel(), app: isApp(), lastSeen: F.serverTimestamp() };
+  const base = { name: acc.username, username: acc.username, avatar: profile.avatar || {}, device: deviceLabel(), app: isApp(), lastSeen: F.serverTimestamp() };
   const snap = await F.getDoc(ref);
   if (!snap.exists()) await F.setDoc(ref, { ...base, created: F.serverTimestamp(), visits: 1, games: pending });
   else await F.updateDoc(ref, { ...base, visits: F.increment(1), games: F.increment(pending) });
@@ -143,6 +221,36 @@ async function listUsers() {
 async function deleteUser(id) { await init(); await F.deleteDoc(F.doc(db, "gnUsers", id || uid())); }
 
 // ---------------------------------------------------------------------
+//  GAME LOCKS
+//  gnConfig/locks (everyone can read):  { games: { imposter: { all, hasCode, codeV, players: [uid] } } }
+//  gnCodes/codes (only admin):           { imposter: "PARTY1" }
+//  gnUnlocks/{uid}/games/{game}:          { v, code }  – Firebase only accepts it if the code is right
+//  The result is saved on the phone (gn_locks) so locks also work offline.
+// ---------------------------------------------------------------------
+async function getLocks() {
+  await init();
+  const snap = await F.getDoc(F.doc(db, "gnConfig", "locks"));
+  const games = (snap.exists() && snap.data().games) || {};
+  const unlocked = {};
+  await Promise.all(Object.entries(games).filter(([, g]) => g.all && g.hasCode).map(async ([id]) => {
+    try { const u = await F.getDoc(F.doc(db, "gnUnlocks", uid(), "games", id)); if (u.exists()) unlocked[id] = u.data().v; } catch {}
+  }));
+  const L = { games, unlocked, uid: uid(), at: Date.now() };
+  try { localStorage.setItem("gn_locks", JSON.stringify(L)); } catch {}
+  return L;
+}
+// try an unlock code: true = right code
+async function tryCode(game, code) {
+  await init();
+  const L = await getLocks(); const g = L.games[game];
+  if (!g || !g.hasCode) return false;
+  try { await F.setDoc(F.doc(db, "gnUnlocks", uid(), "games", game), { v: g.codeV, code: String(code).trim().toUpperCase() }); }
+  catch { return false; }
+  await getLocks();
+  return true;
+}
+
+// ---------------------------------------------------------------------
 //  ADMIN LOGIN (only Faith)
 //  A separate Firebase "app" with its own login, so logging in as admin never
 //  touches anyone's player account. The password is checked by Firebase
@@ -152,9 +260,8 @@ async function deleteUser(id) { await init(); await F.deleteDoc(F.doc(db, "gnUse
 export const ADMIN_EMAIL = "gamenight-admin@faith-ojo.app";
 let adminAuth = null, adminDb = null;
 async function adminInit() {
-  await init();                                   // loads the Firebase code
+  await load();                                   // loads the Firebase code
   if (!adminAuth) {
-    const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
     const app = initializeApp(CONFIG, "gn-admin");
     adminAuth = A.getAuth(app);
     await A.setPersistence(adminAuth, A.browserSessionPersistence);
@@ -175,6 +282,31 @@ async function adminList() {
   return qs.docs.map((d) => { const x = d.data(); return { uid: d.id, ...x, created: ms(x.created), lastSeen: ms(x.lastSeen) }; });
 }
 async function adminDelete(id) { await adminInit(); await F.deleteDoc(F.doc(adminDb, "gnUsers", id)); }
+async function adminBan(id, name) { await adminInit(); await F.setDoc(F.doc(adminDb, "gnBans", id), { name: name || "?", at: Date.now() }); }
+async function adminUnban(id) { await adminInit(); await F.deleteDoc(F.doc(adminDb, "gnBans", id)); }
+async function adminGetLocks() {
+  await adminInit();
+  const [c, k] = await Promise.all([F.getDoc(F.doc(adminDb, "gnConfig", "locks")), F.getDoc(F.doc(adminDb, "gnCodes", "codes"))]);
+  return { games: (c.exists() && c.data().games) || {}, codes: k.exists() ? k.data() : {} };
+}
+async function adminGetApproval() {
+  await adminInit();
+  const [s, a] = await Promise.all([F.getDoc(F.doc(adminDb, "gnConfig", "settings")), F.getDocs(F.collection(adminDb, "gnApproved"))]);
+  return { on: !!(s.exists() && s.data().approval), approved: a.docs.map((d) => d.id) };
+}
+async function adminSetApproval(on) { await adminInit(); await F.setDoc(F.doc(adminDb, "gnConfig", "settings"), { approval: !!on }, { merge: true }); }
+async function adminApprove(id, yes) {
+  await adminInit();
+  if (yes) await F.setDoc(F.doc(adminDb, "gnApproved", id), { at: Date.now() });
+  else await F.deleteDoc(F.doc(adminDb, "gnApproved", id));
+}
+async function adminSaveLocks(games) { await adminInit(); await F.setDoc(F.doc(adminDb, "gnConfig", "locks"), { games }); }
+async function adminSetCode(game, code) {
+  await adminInit();
+  if (code) await F.setDoc(F.doc(adminDb, "gnCodes", "codes"), { [game]: code }, { merge: true });
+  else await F.setDoc(F.doc(adminDb, "gnCodes", "codes"), { [game]: F.deleteField() }, { merge: true });
+}
+async function adminBans() { await adminInit(); const qs = await F.getDocs(F.collection(adminDb, "gnBans")); return qs.docs.map((d) => ({ uid: d.id, ...d.data() })); }
 
 // the last person leaves: remove the secrets and your own vote too (the host may do that)
 async function cleanRoom(code) {
@@ -184,4 +316,4 @@ async function cleanRoom(code) {
   } catch {}
   try { await F.deleteDoc(F.doc(db, "rooms", code, "votes", uid())); } catch {}
 }
-export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost, setVote, getVotes, setSecret, getSecret, cleanRoom, syncUser, listUsers, deleteUser, deviceLabel, adminInit, adminLogin, adminLogout, adminList, adminDelete };
+export const Net = { init, uid, createRoom, joinRoom, watchRoom, watchPlayers, updateRoom, updateMe, removePlayer, deleteRoom, takeHost, setVote, getVotes, setSecret, getSecret, cleanRoom, syncUser, listUsers, deleteUser, deviceLabel, adminInit, adminLogin, adminLogout, adminList, adminDelete, adminBan, adminUnban, adminBans, amBanned, getLocks, tryCode, adminGetLocks, adminSaveLocks, adminSetCode, load, signUp, logIn, logOut, whoami, deleteMyAccount, watchBan, getAccess, adminGetApproval, adminSetApproval, adminApprove };

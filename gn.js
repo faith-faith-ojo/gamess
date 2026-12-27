@@ -11,6 +11,18 @@ window.GN = (function () {
   let S = { ...DEFAULTS };
   try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
 
+  // ---------- login gate: nothing opens before you log in ----------
+  (function gate() {
+    const r = document.documentElement;
+    if (r.hasAttribute("data-nogate")) return;
+    let acc = null; try { acc = JSON.parse(localStorage.getItem("gn_account") || "null"); } catch {}
+    if (!acc || !acc.uid || localStorage.getItem("gn_banned")) {
+      r.style.visibility = "hidden";
+      const here = (location.pathname.split("/").pop() || "index.html") + location.search;
+      location.replace("login.html?next=" + encodeURIComponent(here));
+    }
+  })();
+
   function get(k) { return S[k]; }
   function set(k, v) { S[k] = v; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
 
@@ -216,7 +228,7 @@ window.GN = (function () {
       h += `<i class="st" style="left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 100).toFixed(1)}%;width:${s}px;height:${s}px;animation-duration:${(Math.random() * 4 + 3).toFixed(1)}s;animation-delay:-${(Math.random() * 5).toFixed(1)}s"></i>`;
     }
     bg.innerHTML = h;
-    document.body.prepend(bg);
+    if (document.body) document.body.prepend(bg);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addBackground); else addBackground();
 
@@ -275,7 +287,26 @@ window.GN = (function () {
   document.addEventListener("visibilitychange", wake);
   document.addEventListener("pointerdown", wake, { passive: true });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wake); else wake();
-  const VERSION = "2.5";
+  const VERSION = "2.6";
+
+  // ---------- game locks (set by the admin; last known state saved on this phone) ----------
+  function lockInfo(game) {
+    const L = readJSON("gn_locks", null);
+    const g = L && L.games && L.games[game];
+    if (!g) return { locked: false };
+    if (L.uid && (g.players || []).includes(L.uid)) return { locked: true, code: false };
+    if (g.all) {
+      if (g.hasCode && L.unlocked && L.unlocked[game] === g.codeV) return { locked: false };
+      return { locked: true, code: !!g.hasCode };
+    }
+    return { locked: false };
+  }
+  // a locked game page sends you back to the hub
+  function guard() {
+    const game = document.body && document.body.dataset.game;
+    if (game && lockInfo(game).locked) location.replace("index.html?locked=" + encodeURIComponent(game));
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", guard); else guard();
 
   // ---------- your own questions ----------
   //  saved per game in localStorage "gn_custom_<game>" as a list of lines
@@ -393,6 +424,6 @@ window.GN = (function () {
   const stats = () => readJSON("gn_stats", {});
   const recent = () => readJSON("gn_recent", []);
 
-  return { VERSION, vol, get, set: setLook, buzz, play: playAll, coin, coinSetup, confetti, THEMES, DEFAULTS,
+  return { VERSION, lockInfo, vol, get, set: setLook, buzz, play: playAll, coin, coinSetup, confetti, THEMES, DEFAULTS,
            custom, customGet, customSet, editCustom, mineLabel, played, stat, stats, recent };
 })();
