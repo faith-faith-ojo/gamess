@@ -102,19 +102,6 @@
     .steps { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; color: var(--muted); }
     .steps b { color: var(--text); }
     .user:focus-visible, .tools input:focus-visible, .tools select:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
-    .lg { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: var(--surface); border: 1.5px solid var(--edge); }
-    .lg.on { border-color: rgba(255,79,123,.55); background: rgba(255,79,123,.07); }
-    .lg .hd { display: flex; align-items: center; gap: 10px; font-size: 17px; }
-    .lg .hd b { flex: 1; }
-    .lg .hd small { display: block; font-size: 12px; color: var(--muted); font-weight: 800; }
-    .lg .rowc { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .lg input, .lg select { min-width: 0; flex: 1; height: 42px; border-radius: 10px; border: 1.5px solid var(--edge); background: rgba(0,0,0,.25); color: var(--text); font: inherit; font-size: 14px; padding: 0 10px; }
-    .lg input { text-transform: uppercase; letter-spacing: 1px; }
-    .lg .sm { min-height: 42px; padding: 0 12px; border-radius: 10px; background: var(--surface2); font-size: 13px; white-space: nowrap; }
-    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border-radius: 999px; background: rgba(255,79,123,.15); font-size: 13px; }
-    .chip button { width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,.25); font-size: 14px; }
-    .codeis { font-size: 13px; color: var(--muted); }
-    .codeis b { color: var(--yellow); letter-spacing: 1px; }
   </style>
   <script src="gn.js"></script>
   <script src="avatar.js"></script>
@@ -148,8 +135,6 @@
     <div class="grid" id="grid"></div>
     <p class="label">Devices</p>
     <div class="panel" style="padding:14px 16px;gap:10px" id="devs"></div>
-    <p class="label">🔒 Lock games</p>
-    <div id="locks" style="display:flex;flex-direction:column;gap:8px"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><p class="label" style="margin-right:auto">All players</p><button type="button" class="test" id="refresh">↻ Refresh</button><button type="button" class="test" id="logout">Log out</button></div>
     <div class="tools">
       <input id="q" placeholder="Search a name…" aria-label="Search a name" autocomplete="off" />
@@ -158,16 +143,12 @@
       </select>
     </div>
     <div id="list" style="display:flex;flex-direction:column;gap:8px"></div>
-    <div id="ban-wrap" hidden style="display:flex;flex-direction:column;gap:8px">
-      <p class="label" style="margin-top:6px">🚫 Banned devices</p>
-      <div id="bans" style="display:flex;flex-direction:column;gap:8px"></div>
-    </div>
     <p class="muted" style="font-size:12px;text-align:center;line-height:1.5">One entry = one phone/browser. The same person on two phones shows up twice.<br>Names are what players typed themselves.</p>
   </div>
 </main>
 <div class="modal" id="confirm" hidden>
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="c-title">
-    <p class="big" id="c-title" style="font-size:26px;text-align:center">Are you sure?</p>
+    <p class="big" id="c-title" style="font-size:26px;text-align:center">Remove player?</p>
     <p class="muted" id="c-text" style="text-align:center;line-height:1.45"></p>
     <button class="btn pink" id="c-yes">Remove</button>
     <button class="btn ghost" id="c-no">Cancel</button>
@@ -186,10 +167,7 @@ const ago = (t) => {
   return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : m < 60 * 24 * 60 ? Math.round(m / 1440) + " d ago" : new Date(t).toLocaleDateString();
 };
 const when = (t) => (t ? new Date(t).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "–");
-let users = [], bans = [], openId = null, act = null, locks = { games: {}, codes: {} };
-const GAMES = [["truth-or-dare", "🎲", "Truth or Dare"], ["imposter", "🕵️", "Imposter"], ["never-have-i-ever", "✋", "Never Have I Ever"],
-  ["most-likely-to", "👑", "Most Likely To"], ["hot-potato", "💣", "Hot Potato"], ["paranoia", "🤫", "Paranoia"]];
-const banned = (id) => bans.some((b) => b.uid === id);
+let users = [], openId = null, delId = null;
 
 function view(id) { ["loading", "login", "err", "dash"].forEach((x) => ($(x).hidden = x !== id)); }
 
@@ -200,7 +178,7 @@ async function load() {
   try { logged = await Net.adminInit(); }
   catch { $("err-text").textContent = "Can't connect. Check your internet."; return view("err"); }
   if (!logged) { view("login"); setTimeout(() => $("pw").focus(), 50); return; }
-  try { [users, bans, locks] = await Promise.all([Net.adminList(), Net.adminBans(), Net.adminGetLocks()]); }
+  try { users = await Net.adminList(); }
   catch (e) {
     if (String(e && (e.code || e.message)).includes("permission")) {
       $("err-text").textContent = "Logged in, but the Firestore rules don't allow this account yet. Publish the new rules (step 2 of the setup).";
@@ -224,97 +202,31 @@ function render() {
   const max = Math.max(1, ...Object.values(by));
   $("devs").innerHTML = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
     `<div class="dev"><span>${{ iPhone: "📱", iPad: "📱", Android: "🤖", Windows: "💻", Mac: "💻", Linux: "💻" }[k] || "❓"} ${esc(k)}</span><i><em style="width:${(v / max) * 100}%"></em></i><b>${v}</b></div>`).join("")
-    + `<p class="muted" style="font-size:13px">📲 Installed as app: ${n((u) => u.app)} · 🌐 In the browser: ${n((u) => !u.app)} · 🚫 Banned: ${bans.length}</p>`;
-  renderLocks();
-  $("ban-wrap").hidden = !bans.length;
-  $("bans").innerHTML = bans.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).map((b) =>
-    `<div class="user"><div class="row"><span class="who"><b>🚫 ${esc(b.name || "?")}</b><small>Banned ${ago(b.at)} · ID ${esc(b.uid.slice(0, 8))}…</small></span>
-      <button type="button" class="del" data-unban="${esc(b.uid)}" style="margin:0;background:rgba(52,199,154,.15);color:var(--mint)">Unban</button></div></div>`).join("");
+    + `<p class="muted" style="font-size:13px">📲 Installed as app: ${n((u) => u.app)} · 🌐 In the browser: ${n((u) => !u.app)}</p>`;
   const q = $("q").value.trim().toLowerCase(), s = $("sort").value;
   const list = users.filter((u) => !q || (u.name || "").toLowerCase().includes(q)).sort((a, b) =>
     s === "new" ? b.created - a.created : s === "games" ? (b.games || 0) - (a.games || 0) : s === "name" ? (a.name || "").localeCompare(b.name || "") : b.lastSeen - a.lastSeen);
   $("list").innerHTML = list.length ? list.map((u) => `
     <div class="user ${openId === u.uid ? "open" : ""}" data-u="${esc(u.uid)}" role="button" tabindex="0" aria-expanded="${openId === u.uid}">
       <div class="row">${GNAvatar.svg(u.avatar || {}, 44, u.name)}
-        <span class="who"><b>${banned(u.uid) ? "🚫 " : ""}${now - u.lastSeen < 5 * 60e3 ? '<span class="online" aria-label="online now"></span>' : ""}${esc(u.name || "?")}</b><small>${esc(u.device || "?")}${u.app ? " · app" : ""} · seen ${ago(u.lastSeen)}</small></span>
+        <span class="who"><b>${now - u.lastSeen < 5 * 60e3 ? '<span class="online" aria-label="online now"></span>' : ""}${esc(u.name || "?")}</b><small>${esc(u.device || "?")}${u.app ? " · app" : ""} · seen ${ago(u.lastSeen)}</small></span>
         <span class="num"><b>${u.games || 0}</b>games</span></div>
       <div class="more">Joined: ${when(u.created)}<br>Last seen: ${when(u.lastSeen)}<br>Visits: ${u.visits || 0} · Games: ${u.games || 0}<br>ID: ${esc(u.uid)}
-        <br>${banned(u.uid) ? `<button type="button" class="del" data-unban="${esc(u.uid)}" style="background:rgba(52,199,154,.15);color:var(--mint)">✅ Unban</button>` : `<button type="button" class="del" data-ban="${esc(u.uid)}">🚫 Ban this device</button>`}
-        <button type="button" class="del" data-del="${esc(u.uid)}" style="background:rgba(255,255,255,.08);color:var(--muted)">Remove from list</button></div>
+        <br><button type="button" class="del" data-del="${esc(u.uid)}">Remove from list</button></div>
     </div>`).join("") : `<p class="muted" style="text-align:center;padding:20px">${users.length ? "No player with that name" : "No players yet. Share the link! 🎉"}</p>`;
 }
 $("list").addEventListener("click", (e) => {
-  const d = e.target.closest("[data-del],[data-ban],[data-unban]");
-  if (d) {
-    const id = d.dataset.del || d.dataset.ban || d.dataset.unban, u = users.find((x) => x.uid === id) || bans.find((x) => x.uid === id) || {};
-    const nm = u.name || "This player";
-    if (d.dataset.ban) ask("Ban " + nm + "?", `${nm}'s device can't create or join online rooms anymore, and stops being counted. You can unban any time.`, "Ban", async () => { await Net.adminBan(id, u.name); bans.push({ uid: id, name: u.name, at: Date.now() }); toast(nm + " is banned"); });
-    else if (d.dataset.unban) ask("Unban " + nm + "?", `${nm}'s device can use online rooms again.`, "Unban", async () => { await Net.adminUnban(id); bans = bans.filter((b) => b.uid !== id); toast(nm + " is unbanned"); });
-    else ask("Remove " + nm + "?", `${nm} is removed from the list. If they play again, they come back as new.`, "Remove", async () => { await Net.adminDelete(id); users = users.filter((x) => x.uid !== id); toast("Removed"); });
-    return;
-  }
+  const d = e.target.closest("[data-del]");
+  if (d) { delId = d.dataset.del; const u = users.find((x) => x.uid === delId); $("c-text").textContent = `${u ? u.name : "This player"} is removed from the list. If they play again, they come back as new.`; $("confirm").hidden = false; return; }
   const c = e.target.closest("[data-u]"); if (!c) return;
   openId = openId === c.dataset.u ? null : c.dataset.u; render();
 });
 $("list").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-u]")) { e.preventDefault(); e.target.click(); } });
 $("c-no").onclick = () => ($("confirm").hidden = true);
-// ---- 🔒 game locks ----
-const nameOf = (id) => (users.find((u) => u.uid === id) || bans.find((b) => b.uid === id) || {}).name || id.slice(0, 6) + "…";
-function renderLocks() {
-  $("locks").innerHTML = GAMES.map(([id, e, nm]) => {
-    const g = locks.games[id] || {}, code = locks.codes[id], pl = g.players || [];
-    const opts = users.filter((u) => !pl.includes(u.uid)).sort((a, b) => (a.name || "").localeCompare(b.name || ""))
-      .map((u) => `<option value="${esc(u.uid)}">${esc(u.name || "?")} · ${esc((u.device || "").split(" · ")[0])}</option>`).join("");
-    return `<div class="lg ${g.all ? "on" : ""}" data-lg="${id}">
-      <div class="hd"><span aria-hidden="true" style="font-size:24px">${e}</span><b>${nm}<small>${g.all ? "🔒 Locked for everyone" : "Open"}${pl.length ? ` · locked for ${pl.length} player${pl.length > 1 ? "s" : ""}` : ""}</small></b>
-        <button type="button" class="sw" data-all="${id}" role="switch" aria-checked="${!!g.all}" aria-label="Lock ${nm} for everyone"></button></div>
-      ${g.all ? `<div class="rowc">${code ? `<span class="codeis">Unlock code: <b>${esc(code)}</b></span><button type="button" class="sm" data-nocode="${id}">Remove code</button>` : `<span class="codeis">No code: nobody can open it</span>`}</div>
-      <div class="rowc"><input data-codein="${id}" maxlength="20" placeholder="${code ? "New code" : "Set a code (optional)"}" aria-label="Unlock code for ${nm}" autocomplete="off" /><button type="button" class="sm" data-setcode="${id}">Save code</button></div>` : ""}
-      <div class="rowc">${pl.map((u) => `<span class="chip">🔒 ${esc(nameOf(u))}<button type="button" data-unp="${id}" data-u2="${esc(u)}" aria-label="Unlock for ${esc(nameOf(u))}">×</button></span>`).join("")}</div>
-      ${opts ? `<div class="rowc"><select data-pick="${id}" aria-label="Lock ${nm} for a player"><option value="">Lock for a player…</option>${opts}</select><button type="button" class="sm" data-addp="${id}">Lock</button></div>` : ""}
-    </div>`;
-  }).join("");
-}
-async function saveG(id, patch, msg) {
-  const games = { ...locks.games, [id]: { players: [], codeV: 0, ...(locks.games[id] || {}), ...patch } };
-  await Net.adminSaveLocks(games); locks.games = games; renderLocks(); if (msg) toast(msg);
-}
-$("locks").addEventListener("click", async (e) => {
-  const t = e.target.closest("button"); if (!t) return;
-  const g = (id) => locks.games[id] || {};
-  const nm = (id) => GAMES.find((x) => x[0] === id)[2];
-  try {
-    if (t.dataset.all) { const id = t.dataset.all; await saveG(id, { all: !g(id).all }, g(id).all ? `${nm(id)} is open` : `🔒 ${nm(id)} is locked`); }
-    else if (t.dataset.setcode) {
-      const id = t.dataset.setcode, inp = document.querySelector(`[data-codein="${id}"]`);
-      const c = inp.value.trim().toUpperCase().replace(/\s+/g, "");
-      if (c.length < 3) return toast("Code needs 3+ characters");
-      await Net.adminSetCode(id, c); locks.codes[id] = c;
-      await saveG(id, { hasCode: true, codeV: (g(id).codeV || 0) + 1 }, "Code saved. Old codes stop working");
-    } else if (t.dataset.nocode) {
-      const id = t.dataset.nocode; await Net.adminSetCode(id, null); delete locks.codes[id];
-      await saveG(id, { hasCode: false, codeV: (g(id).codeV || 0) + 1 }, "Code removed");
-    } else if (t.dataset.addp) {
-      const id = t.dataset.addp, uid = document.querySelector(`[data-pick="${id}"]`).value;
-      if (!uid) return toast("Pick a player first");
-      await saveG(id, { players: [...(g(id).players || []), uid] }, `🔒 Locked for ${nameOf(uid)}`);
-    } else if (t.dataset.unp) {
-      const id = t.dataset.unp, uid = t.dataset.u2;
-      await saveG(id, { players: (g(id).players || []).filter((x) => x !== uid) }, `Unlocked for ${nameOf(uid)}`);
-    }
-  } catch (err) { console.warn(err); toast("That didn't work. Check the rules are published."); }
-});
-
-function ask(title, text, yes, fn) { $("c-title").textContent = title; $("c-text").textContent = text; $("c-yes").textContent = yes; act = fn; $("confirm").hidden = false; $("c-no").focus(); }
 $("c-yes").onclick = async () => {
   $("confirm").hidden = true;
-  try { await act(); render(); } catch { toast("That didn't work. Try again."); }
+  try { await Net.adminDelete(delId); users = users.filter((u) => u.uid !== delId); render(); toast("Removed"); } catch { toast("Couldn't remove"); }
 };
-$("bans").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-unban]"); if (!b) return;
-  const id = b.dataset.unban, nm = (bans.find((x) => x.uid === id) || {}).name || "This player";
-  ask("Unban " + nm + "?", `${nm}'s device can use online rooms again.`, "Unban", async () => { await Net.adminUnban(id); bans = bans.filter((x) => x.uid !== id); toast(nm + " is unbanned"); });
-});
 $("q").oninput = render; $("sort").onchange = render;
 $("refresh").onclick = load; $("retry").onclick = load;
 $("login").addEventListener("submit", async (e) => {

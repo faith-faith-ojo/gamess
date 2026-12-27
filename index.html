@@ -131,17 +131,6 @@
     .fav[aria-pressed="true"] { color: var(--yellow); }
     .fav:active { transform: scale(1.25); }
     .info h2 { padding-right: 30px; }
-    .cwrap.locked a.card { filter: grayscale(.75); opacity: .55; }
-    .cwrap.locked .go { visibility: hidden; }
-    .cwrap.locked::after { content: "🔒 Locked"; position: absolute; right: 14px; bottom: 14px; padding: 6px 10px; border-radius: 999px; background: rgba(0,0,0,.55); border: 1.5px solid var(--edge); font-size: 13px; pointer-events: none; }
-    .lk { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(8,4,14,.7); }
-    .lk[hidden], .lk-box [hidden] { display: none !important; }
-    .lk-box { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; padding: 24px 18px calc(env(safe-area-inset-bottom) + 18px); border-radius: 26px; background: #1d1428; border: 1.5px solid var(--edge); text-align: center; }
-    .lk-box input { height: 54px; border-radius: 14px; border: 1.5px solid var(--edge); background: rgba(0,0,0,.25); color: var(--text); font: inherit; font-size: 20px; letter-spacing: 3px; text-align: center; text-transform: uppercase; }
-    .lk-box button { min-height: 54px; border-radius: 16px; border: none; font: inherit; font-size: 17px; font-weight: 900; cursor: pointer; }
-    .lk-box .y { background: var(--yellow); color: #16101f; }
-    .lk-box .n { background: rgba(255,255,255,.1); color: var(--text); }
-    .lk-box input:focus-visible, .lk-box button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
     .stats-link { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 18px; border-radius: 18px; background: var(--surface); border: 1.5px solid var(--edge); color: var(--text); text-decoration: none; font-size: 16px; }
     footer { text-align: center; color: var(--muted); font-size: 13px; }
 
@@ -288,19 +277,6 @@
     </section>
 
     <a class="stats-link" href="stats.html"><span aria-hidden="true">📊</span> Player stats &amp; records <span aria-hidden="true" style="margin-left:auto;color:var(--yellow)">›</span></a>
-    <div class="lk" id="lk" hidden>
-      <form class="lk-box" id="lk-form" role="dialog" aria-modal="true" aria-labelledby="lk-title">
-        <p style="font-size:44px" aria-hidden="true">🔒</p>
-        <p id="lk-title" style="font-family:'Bagel Fat One',sans-serif;font-size:28px">Locked</p>
-        <p style="color:var(--muted);font-size:15px" id="lk-text">This game is locked right now.</p>
-        <div id="lk-code" style="display:flex;flex-direction:column;gap:10px">
-          <input id="lk-input" maxlength="20" autocomplete="off" placeholder="Code" aria-label="Unlock code" />
-          <p id="lk-err" style="color:#ff8aa6;font-size:13px;min-height:16px" role="alert"></p>
-          <button type="submit" class="y" id="lk-go">Unlock</button>
-        </div>
-        <button type="button" class="n" id="lk-close">Close</button>
-      </form>
-    </div>
     <footer>More games coming 🎉 · ⭐ a game to keep it at the top</footer>
   </main>
 
@@ -370,45 +346,6 @@
         }).forEach((w) => games.appendChild(w));
       }
       sortCards();
-
-      // 🔒 game locks
-      const idOf = (a) => a.getAttribute("href").replace(".html", "");
-      let lkGame = null;
-      function paintLocks() {
-        cards.forEach((c) => { const L = GN.lockInfo(idOf(c)); c.closest(".cwrap").classList.toggle("locked", L.locked); c.dataset.locked = L.locked ? "1" : ""; });
-      }
-      function openLock(id) {
-        const L = GN.lockInfo(id); if (!L.locked) return false;
-        lkGame = id;
-        $id("lk-title").textContent = "Locked";
-        $id("lk-text").textContent = (info[id] ? info[id].name + " is" : "This game is") + " locked right now." + (L.code ? " Got a code?" : "");
-        $id("lk-code").hidden = !L.code; $id("lk-err").textContent = ""; $id("lk-input").value = "";
-        $id("lk").hidden = false; setTimeout(() => (L.code ? $id("lk-input") : $id("lk-close")).focus(), 50);
-        return true;
-      }
-      const $id = (x) => document.getElementById(x);
-      games.addEventListener("click", (e) => { const a = e.target.closest("a.card"); if (a && a.dataset.locked && openLock(idOf(a))) e.preventDefault(); });
-      $id("lk-close").onclick = () => ($id("lk").hidden = true);
-      $id("lk").addEventListener("click", (e) => { if (e.target.id === "lk") $id("lk").hidden = true; });
-      $id("lk-input").addEventListener("input", () => ($id("lk-err").textContent = ""));
-      $id("lk-form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const code = $id("lk-input").value.trim(); if (!code) return;
-        $id("lk-go").disabled = true; $id("lk-go").textContent = "Checking…";
-        let ok = false;
-        try { ok = await (await import("./net.js")).Net.tryCode(lkGame, code); } catch {}
-        $id("lk-go").disabled = false; $id("lk-go").textContent = "Unlock";
-        if (!ok) { $id("lk-err").textContent = "Wrong code."; GN.buzz([60, 40, 60]); return; }
-        GN.play("reveal"); paintLocks(); location.href = lkGame + ".html";
-      });
-      paintLocks();
-      const askLock = new URLSearchParams(location.search).get("locked");
-      if (askLock) { history.replaceState(null, "", "index.html"); openLock(askLock); }
-      setTimeout(() => import("./net.js").then((m) => m.Net.getLocks()).then(() => {
-        paintLocks();
-        if (lkGame && !$id("lk").hidden && !GN.lockInfo(lkGame).locked) $id("lk").hidden = true;
-      }).catch(() => {}), 600);
-
       const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
       const rec = GN.recent().filter((r) => info[r.game]).slice(0, 4);
       if (rec.length) {
