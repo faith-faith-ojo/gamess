@@ -348,7 +348,7 @@ $("login").addEventListener("submit", async (e) => {
   e.preventDefault();
   const pw = $("pw").value; if (!pw) return;
   $("pw-go").disabled = true; $("pw-go").textContent = "Checking…"; $("pw-err").textContent = "";
-  try { await Net.adminLogin(pw); $("pw").value = ""; load(); }
+  try { await Net.adminLogin(pw); $("pw").value = ""; localStorage.setItem("gn_is_admin", "1"); load(); }
   catch (err) {
     const c = String(err && err.code || "");
     $("pw-err").textContent = c.includes("too-many") ? "Too many tries. Wait a few minutes." : c.includes("network") ? "No internet connection." : "Wrong password.";
@@ -357,7 +357,7 @@ $("login").addEventListener("submit", async (e) => {
   $("pw-go").disabled = false; $("pw-go").textContent = "Unlock";
 });
 $("pw").addEventListener("input", () => ($("pw-err").textContent = ""));
-$("logout").onclick = async () => { await Net.adminLogout(); users = []; toast("Logged out"); load(); };
+$("logout").onclick = async () => { await Net.adminLogout(); localStorage.removeItem("gn_is_admin"); users = []; toast("Logged out"); load(); };
 load();
 </script>
 </body>

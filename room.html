@@ -240,6 +240,7 @@
       <div class="players" id="players"></div>
       <p class="muted" id="host-hint" style="font-size:12px;text-align:center" hidden>Tap a player to remove them</p>
       <button type="button" class="small" id="lobby-edit-me" style="align-self:center">✏️ Change my character</button>
+      <button type="button" class="small" id="lobby-admin" style="align-self:center" hidden>🔐 Admin (new tab)</button>
     </div>
 
     <div id="host-pick">
@@ -599,6 +600,7 @@
     <button class="btn ghost" id="gm-rules">Rules &amp; how to play</button>
     <button class="btn ghost" id="gm-skip" hidden>Skip this question</button>
     <button class="btn ghost" id="gm-lobby" hidden>Everyone back to the lobby</button>
+    <button class="btn ghost" id="gm-admin" hidden>🔐 Admin (opens in a new tab)</button>
     <button class="btn ghost" id="gm-leave">Leave the room</button>
   </div>
 </div>
@@ -1812,6 +1814,12 @@ $("react-list").addEventListener("click", (e) => {
   lastReact[me] = t; flyReact(b.dataset.react, me_); GN.buzz(10);
   Net.updateMe(code, { react: { e: b.dataset.react, t } }).catch(() => {});
 });
+// 🔐 admin page in a NEW tab, so the game here keeps running (only on the admin's phone)
+const isAdminPhone = !!localStorage.getItem("gn_is_admin");
+$("gm-admin").hidden = $("lobby-admin").hidden = !isAdminPhone;
+const openAdmin = () => { $("gmenu").hidden = true; window.open("admin.html", "_blank", "noopener"); };
+$("gm-admin").onclick = openAdmin; $("lobby-admin").onclick = openAdmin;
+
 // change your character without leaving the room
 $("lobby-edit-me").onclick = () => { location.href = "character.html?back=" + encodeURIComponent("room.html?room=" + code); };
 

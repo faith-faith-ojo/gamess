@@ -12,15 +12,17 @@ window.GN = (function () {
   try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
 
   // ---------- login gate: nothing opens before you log in ----------
-  (function gate() {
+  const leaving = (function gate() {
     const r = document.documentElement;
-    if (r.hasAttribute("data-nogate")) return;
+    if (r.hasAttribute("data-nogate")) return false;
     let acc = null; try { acc = JSON.parse(localStorage.getItem("gn_account") || "null"); } catch {}
     if (!acc || !acc.uid || localStorage.getItem("gn_banned")) {
       r.style.visibility = "hidden";
       const here = (location.pathname.split("/").pop() || "index.html") + location.search;
       location.replace("login.html?next=" + encodeURIComponent(here));
+      return true;
     }
+    return false;
   })();
 
   function get(k) { return S[k]; }
@@ -191,6 +193,62 @@ window.GN = (function () {
     if (S.big) r.dataset.big = ""; else delete r.dataset.big;
   }
   applyFlags();
+
+  // ---------- intro animation: once each time the app is opened ----------
+  (function splash() {
+    if (leaving || /admin\.html/.test(location.pathname)) return;
+    try { if (sessionStorage.getItem("gn_splash")) return; sessionStorage.setItem("gn_splash", "1"); } catch { return; }
+    ["bagel-fat-one.woff2", "nunito-800.woff2"].forEach((f) => {
+      const l = document.createElement("link"); l.rel = "preload"; l.as = "font"; l.type = "font/woff2"; l.crossOrigin = "anonymous"; l.href = f; document.head.appendChild(l);
+    });
+    const calm = S.calm || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const st = document.createElement("style"); st.id = "gn-splash-css";
+    st.textContent = `
+    .gn-splash { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; overflow: hidden; cursor: pointer;
+      background: radial-gradient(120% 80% at 50% 40%, var(--bg2, #3a1238) 0%, #1a0f2b 55%, #0b0614 100%);
+      font-family: "Nunito", system-ui, sans-serif; font-weight: 800; color: #f4eefc; -webkit-tap-highlight-color: transparent;
+      animation: spOut .55s cubic-bezier(.6,0,.4,1) ${calm ? ".7s" : "2.75s"} forwards; }
+    .gn-splash.bye { animation: spOut .35s ease forwards !important; }
+    @keyframes spOut { to { opacity: 0; transform: scale(1.08); visibility: hidden; } }
+    .gn-splash .st { position: absolute; border-radius: 50%; background: #fff; opacity: 0; animation: spTw 2.4s ease-in-out infinite; }
+    @keyframes spTw { 0% { opacity: 0; } 30% { opacity: .8; } 60% { opacity: .25; } 100% { opacity: .7; } }
+    .gn-splash .glow { position: absolute; width: 520px; height: 520px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,79,123,.35), transparent); opacity: 0; animation: spGlow 1.6s ease-out .3s forwards; }
+    @keyframes spGlow { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+    .gn-splash .wrap { position: relative; display: flex; flex-direction: column; align-items: center; animation: spLift .5s ease-in 2.6s forwards; }
+    @keyframes spLift { to { transform: translateY(-14px) scale(1.04); } }
+    .gn-splash .moon { font-size: 70px; line-height: 1; transform: translateY(-60vh) rotate(-40deg); filter: drop-shadow(0 0 24px rgba(230,184,92,.7));
+      animation: spMoon .9s cubic-bezier(.3,1.5,.5,1) .15s forwards, spMoonGlow 1.4s ease-in-out 1.05s infinite alternate; }
+    @keyframes spMoon { to { transform: translateY(0) rotate(0); } }
+    @keyframes spMoonGlow { to { filter: drop-shadow(0 0 40px rgba(230,184,92,1)); } }
+    .gn-splash .word { font-family: "Bagel Fat One", "Arial Black", sans-serif; font-size: 72px; line-height: .95; display: flex; }
+    .gn-splash .word.n { color: #e6b85c; }
+    .gn-splash .word i { font-style: normal; display: inline-block; opacity: 0; transform: scale(0) rotate(-20deg); animation: spPop .5s cubic-bezier(.3,1.8,.5,1) forwards; }
+    @keyframes spPop { to { opacity: 1; transform: scale(1) rotate(0); } }
+    .gn-splash .ring { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+    .gn-splash .ring b { position: absolute; font-size: 34px; left: -20px; top: -20px; width: 40px; height: 40px; display: grid; place-items: center; opacity: 0; animation: spOrb .8s cubic-bezier(.2,1.4,.4,1) forwards; }
+    @keyframes spOrb { from { opacity: 0; transform: translate(0,0) scale(.2); } to { opacity: 1; transform: translate(var(--x), var(--y)) scale(1); } }
+    .gn-splash .ring b span { display: inline-block; animation: spFloat 1.6s ease-in-out infinite alternate; }
+    @keyframes spFloat { from { transform: translateY(-5px) rotate(-8deg); } to { transform: translateY(5px) rotate(8deg); } }
+    .gn-splash .tag { margin-top: 18px; font-size: 16px; letter-spacing: 2px; text-transform: uppercase; color: #b9adc9; opacity: 0; transform: translateY(10px); animation: spTag .5s ease-out 1.95s forwards; }
+    @keyframes spTag { to { opacity: 1; transform: translateY(0); } }
+    .gn-splash .skip { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 26px); font-size: 13px; color: rgba(255,255,255,.4); opacity: 0; animation: spTag .4s ease-out .8s forwards; }
+    .gn-splash.calm * { animation-duration: .01s !important; animation-delay: 0s !important; }`;
+    document.head.appendChild(st);
+    const el = document.createElement("div");
+    el.className = "gn-splash" + (calm ? " calm" : ""); el.setAttribute("aria-hidden", "true");
+    let stars = "";
+    for (let i = 0; i < 40; i++) { const z = (Math.random() * 2 + 1).toFixed(1); stars += `<i class="st" style="left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 100).toFixed(1)}%;width:${z}px;height:${z}px;animation-delay:${(Math.random() * .8).toFixed(2)}s"></i>`; }
+    const pop = (w, t0) => [...w].map((c, i) => `<i style="animation-delay:${(t0 + i * .07).toFixed(2)}s">${c}</i>`).join("");
+    const icons = ["🎲", "🕵️", "✋", "👑", "💣", "🤫"];
+    const ring = icons.map((e, i) => { const a = (i / icons.length) * Math.PI * 2;
+      return `<b style="--x:${(Math.cos(a) * 168).toFixed(0)}px;--y:${(Math.sin(a) * 244).toFixed(0)}px;animation-delay:${(1.45 + i * .06).toFixed(2)}s"><span style="animation-delay:-${(i * .3).toFixed(1)}s">${e}</span></b>`; }).join("");
+    el.innerHTML = `${stars}<div class="glow"></div><div class="wrap"><div class="moon">🌙</div><div class="word">${pop("Game", .7)}</div><div class="word n">${pop("Night", 1.05)}</div><div class="tag">Party games for your crew</div></div><div class="ring">${ring}</div><div class="skip">Tap to skip</div>`;
+    document.documentElement.appendChild(el);
+    const done = () => { el.remove(); st.remove(); };
+    el.addEventListener("animationend", (e) => { if (e.target === el) done(); });
+    el.addEventListener("pointerdown", () => { el.classList.add("bye"); setTimeout(done, 380); }, { once: true });
+    setTimeout(done, calm ? 1600 : 3800);   // safety net
+  })();
 
   // ---------- page look: animated background, screen transitions ----------
   const lookCSS = `
