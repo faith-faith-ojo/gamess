@@ -184,7 +184,7 @@
   </style>
   <script src="gn.js"></script>
 </head>
-<body>
+<body data-music="manual">
 <main>
 
   <!-- connecting / error -->
@@ -789,6 +789,8 @@ function checkHost() {
 }
 
 function render() {
+  // music: only the host's phone plays it (6 phones out of sync sounds bad)
+  GN.music(room && isHost() ? (room.phase === "playing" ? "game" : "main") : null);
   if (!code) return;
   if (room === undefined) return;               // still loading
   if (room === null) return leaveLocal("That room was closed.");

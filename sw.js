@@ -1,7 +1,7 @@
 // Offline support for the Game Night hub.
 // NETWORK FIRST: always get the newest files when online, use the cache only when offline.
 // Change CACHE to a new name after big updates (gn-v2, gn-v3, ...).
-const CACHE = "gn-v27";
+const CACHE = "gn-v28";
 const FILES = [
   "./", "index.html", "manifest.json",
   "icon-192.png", "icon-512.png", "apple-touch-icon.png", "favicon-64.png",
@@ -24,6 +24,8 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
+  // music is streamed in parts (range requests): leave it to the browser
+  if (e.request.headers.has("range") || /\.(m4a|wav|mp3)$/i.test(new URL(e.request.url).pathname)) return;
   const url = new URL(e.request.url);
   // only handle files inside this repo's folder (not Truth or Dare, not other sites)
   if (url.origin !== self.location.origin || !url.pathname.startsWith(new URL("./", self.location).pathname)) return;

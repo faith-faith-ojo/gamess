@@ -94,6 +94,12 @@
     </div>
     <div class="vol"><span aria-hidden="true">🔈</span><input type="range" id="volume" min="0" max="100" step="5" aria-label="Volume" /><b id="vol-val">80%</b></div>
     <div class="item">
+      <span class="ic" aria-hidden="true">🎵</span>
+      <span class="t" id="music-l">Background music<small>Main theme on the menus, game music in the games</small></span>
+      <button type="button" class="sw" id="music" role="switch" aria-labelledby="music-l"></button>
+    </div>
+    <div class="vol"><span aria-hidden="true">🎶</span><input type="range" id="musicVol" min="0" max="100" step="5" aria-label="Music volume" /><b id="mvol-val">60%</b></div>
+    <div class="item">
       <span class="ic" aria-hidden="true">📳</span>
       <span class="t" id="vibe-l">Vibration<small>Buzz when it's your turn (Android only)</small></span>
       <button type="button" class="test" id="vibe-test">Test</button>
@@ -204,7 +210,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const GAMES = ["truth-or-dare", "imposter", "never-have-i-ever", "most-likely-to", "hot-potato", "paranoia"];
 const CUSTOM = ["imposter", "never-have-i-ever", "most-likely-to", "hot-potato", "paranoia"];
-const SWITCHES = ["sound", "vibe", "anim", "confetti", "calm", "big", "awake", "reacts"];
+const SWITCHES = ["sound", "vibe", "music", "anim", "confetti", "calm", "big", "awake", "reacts"];
 function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), 2400); }
 const rulesOn = () => GAMES.every((g) => !localStorage.getItem("gn_rules_skip_" + g));
 const count = (k) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return Array.isArray(v) ? v.length : v ? Object.keys(v).length : 0; } catch { return 0; } };
@@ -214,6 +220,7 @@ function paint() {
   $("rules").setAttribute("aria-checked", rulesOn());
   $("volume").value = GN.get("volume"); $("vol-val").textContent = GN.get("volume") + "%";
   $("volume").disabled = !GN.get("sound");
+  $("musicVol").value = GN.get("musicVol"); $("mvol-val").textContent = GN.get("musicVol") + "%"; $("musicVol").disabled = !GN.get("music");
   $("themes").innerHTML = Object.entries(GN.THEMES).map(([k, t]) =>
     `<button type="button" role="radio" data-theme="${k}" aria-checked="${GN.get("theme") === k}"><i style="background:linear-gradient(160deg,${t.bg1},${t.bg2});--o:${t.orbs[0]}"></i>${t.name}</button>`).join("");
   const p = GNAvatar.load();
@@ -242,6 +249,7 @@ $("rules").onclick = () => {
 };
 $("volume").oninput = (e) => { GN.set("volume", +e.target.value); $("vol-val").textContent = e.target.value + "%"; };
 $("volume").onchange = () => GN.play("lock");
+$("musicVol").oninput = (e) => { GN.set("musicVol", +e.target.value); $("mvol-val").textContent = e.target.value + "%"; };
 $("sound-test").onclick = () => { if (!GN.get("sound")) return toast("Sound is off"); GN.play("win"); };
 $("vibe-test").onclick = () => {
   if (!GN.get("vibe")) return toast("Vibration is off");

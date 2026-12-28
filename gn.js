@@ -7,7 +7,7 @@
 // ================================================================
 window.GN = (function () {
   const KEY = "gn_settings";
-  const DEFAULTS = { sound: true, volume: 80, vibe: true, theme: "midnight", anim: true, confetti: true, calm: false, big: false, awake: true, reacts: true };
+  const DEFAULTS = { sound: true, volume: 80, vibe: true, theme: "midnight", anim: true, confetti: true, calm: false, big: false, awake: true, reacts: true, music: true, musicVol: 60 };
   let S = { ...DEFAULTS };
   try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
 
@@ -41,7 +41,7 @@ window.GN = (function () {
     return ctx;
   }
   // phones only allow sound after the first touch
-  ["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, () => { if (S.sound) audio(); }, { capture: true, passive: true }));
+  ["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, () => { if (S.sound || S.music) { audio(); musicApply(); } }, { capture: true, passive: true }));
 
   let master = null;
   function out(a) {
@@ -90,6 +90,89 @@ window.GN = (function () {
     const a = audio(); if (!a) return;
     try { SOUNDS[name](a); } catch {}
   }
+
+  // ---------- background music ----------
+  //  main  = hub, login, settings, online lobby     game = inside the games
+  //  The song keeps its place when you change pages (saved for this visit).
+  //  Phones only start sound after a tap, so on a new page it starts with your first tap.
+  const TRACKS = { main: { src: "music-main.m4a", loop: 104.727 }, game: { src: "music-game.wav", loop: 6.6667 } };
+  const M = { want: null, cur: null, gain: null, el: null, elNode: null, buf: {}, node: null, t0: 0, off: 0, loading: false };
+  const mLevel = () => (S.music ? Math.max(0, Math.min(100, S.musicVol)) / 100 * 0.55 : 0);
+  function mGain(a) {
+    if (!M.gain || M.gain.context !== a) { M.gain = a.createGain(); M.gain.gain.value = 0; M.gain.connect(a.destination); }
+    return M.gain;
+  }
+  function mFade(v, t) {
+    if (!ctx || !M.gain) return;
+    const g = M.gain.gain, n = ctx.currentTime;
+    g.cancelScheduledValues(n); g.setValueAtTime(g.value, n); g.linearRampToValueAtTime(v, n + (t == null ? 0.9 : t));
+  }
+  function mPos() {   // where the song is right now (seconds)
+    if (!M.cur) return 0;
+    if (M.el) return M.el.currentTime || 0;
+    if (M.node && ctx) return (M.off + ctx.currentTime - M.t0) % TRACKS[M.cur].loop;
+    return 0;
+  }
+  function mSave() {
+    if (!M.cur) return;
+    try { sessionStorage.setItem("gn_mpos", JSON.stringify({ track: M.cur, pos: mPos(), at: Date.now() })); } catch {}
+  }
+  function mStop(fadeT) {
+    const el = M.el, node = M.node;
+    M.cur = null; M.el = null; M.node = null;
+    mFade(0, fadeT == null ? 0.5 : fadeT);
+    setTimeout(() => { try { if (el) el.pause(); } catch {} try { if (node) node.stop(); } catch {} }, 600);
+  }
+  async function mStart(name) {
+    const a = ctx; if (!a || a.state !== "running" || M.loading) return;
+    const T = TRACKS[name];
+    let off = 0;
+    try { const r = JSON.parse(sessionStorage.getItem("gn_mpos") || "null"); if (r && r.track === name) off = (r.pos + (Date.now() - r.at) / 1000) % T.loop; } catch {}
+    const g = mGain(a);
+    M.loading = true;
+    try {
+      if (name === "game") {         // short loop: decoded in memory, so it repeats without a gap
+        if (!M.buf[name]) { const r = await fetch(T.src); M.buf[name] = await a.decodeAudioData(await r.arrayBuffer()); }
+        if (M.want !== name) return;
+        const n = a.createBufferSource(); n.buffer = M.buf[name]; n.loop = true; n.loopStart = 0; n.loopEnd = Math.min(T.loop, n.buffer.duration);
+        n.connect(g); n.start(0, off % n.loopEnd);
+        M.node = n; M.t0 = a.currentTime; M.off = off % n.loopEnd;
+      } else {                      // long song: streamed
+        const el = new Audio(T.src); el.loop = true; el.preload = "auto"; el.crossOrigin = "anonymous";
+        const src = a.createMediaElementSource(el); src.connect(g);
+        // jump to the saved spot once the phone knows the song length (play() must stay right inside the tap)
+        if (off > 0.5) el.addEventListener("loadedmetadata", () => { try { el.currentTime = off; } catch {} }, { once: true });
+        await el.play();
+        if (M.want !== name) { el.pause(); return; }
+        M.el = el;
+      }
+      M.cur = name;
+      mFade(mLevel(), 1.2);
+    } catch (e) { /* the phone said no (no tap yet): try again on the next tap */ }
+    finally { M.loading = false; }
+  }
+  function musicApply() {
+    if (!ctx || ctx.state !== "running") return;
+    const want = S.music && !document.hidden ? M.want : null;
+    if (want === M.cur) { if (M.cur) mFade(mLevel(), 0.3); return; }
+    const had = !!M.cur;
+    if (had) { mSave(); mStop(); }
+    if (want) setTimeout(() => mStart(want), had ? 450 : 0);
+  }
+  // which song this page wants: GN.music("main" | "game" | null)
+  function music(name) { M.want = TRACKS[name] ? name : null; musicApply(); }
+  function pageTrack() {
+    const b = document.body; if (!b) return null;
+    if (b.dataset.music) return b.dataset.music === "manual" ? M.want : (TRACKS[b.dataset.music] ? b.dataset.music : null);
+    if (/admin\.html/.test(location.pathname)) return null;
+    const g = b.dataset.game;
+    if (g === "hot-potato") return null;          // the ticking bomb is the music there
+    return g ? "game" : "main";
+  }
+  const initMusic = () => { M.want = pageTrack(); musicApply(); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initMusic); else initMusic();
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { mSave(); if (M.cur) mStop(0.2); } else musicApply(); });
+  window.addEventListener("pagehide", mSave);
 
   // soft click on every big button
   document.addEventListener("click", (e) => { const b = e.target.closest(".btn"); if (b && !b.disabled) play("tap"); }, true);
@@ -329,6 +412,7 @@ window.GN = (function () {
   function setLook(k, v) {
     set(k, v);
     if (k === "theme") applyTheme();
+    if (k === "music" || k === "musicVol") { if (v && k === "music") audio(); musicApply(); }
     if (k === "calm" || k === "big") applyFlags();
     if (k === "calm") { const b = document.querySelector(".gn-bg"); if (b && v) b.remove(); if (!v) addBackground(); }
     if (k === "anim") { const b = document.querySelector(".gn-bg"); if (b) b.remove(); if (v) addBackground(); }
@@ -482,6 +566,7 @@ window.GN = (function () {
   const stats = () => readJSON("gn_stats", {});
   const recent = () => readJSON("gn_recent", []);
 
-  return { VERSION, lockInfo, vol, get, set: setLook, buzz, play: playAll, coin, coinSetup, confetti, THEMES, DEFAULTS,
+  const musicState = () => ({ want: M.want, cur: M.cur, pos: +mPos().toFixed(2), level: M.gain ? +M.gain.gain.value.toFixed(2) : 0 });
+  return { VERSION, music, musicState, lockInfo, vol, get, set: setLook, buzz, play: playAll, coin, coinSetup, confetti, THEMES, DEFAULTS,
            custom, customGet, customSet, editCustom, mineLabel, played, stat, stats, recent };
 })();
