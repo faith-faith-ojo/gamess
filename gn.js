@@ -91,13 +91,19 @@ window.GN = (function () {
     try { SOUNDS[name](a); } catch {}
   }
 
-  // ---------- background music ----------
-  //  main  = hub, login, settings, online lobby     game = inside the games
-  //  The song keeps its place when you change pages (saved for this visit).
-  //  Phones only start sound after a tap, so on a new page it starts with your first tap.
-  const TRACKS = { main: { src: "music-main.m4a", loop: 104.727 }, game: { src: "music-game.wav", loop: 6.6667 } };
-  const M = { want: null, cur: null, gain: null, el: null, elNode: null, buf: {}, node: null, t0: 0, off: 0, loading: false };
-  const mLevel = () => (S.music ? Math.max(0, Math.min(100, S.musicVol)) / 100 * 0.55 : 0);
+  // ---------- background music (a playlist of your GarageBand songs) ----------
+  //  The songs play one after another by themselves. On menus at full music volume,
+  //  inside games at 30 % so people can still talk. The song keeps its place when you
+  //  change pages. Phones only allow sound after the first touch (Apple/Google rule),
+  //  so it starts right away where the browser allows it, otherwise at the first touch.
+  const SONGS = {
+    main: "music-main.m4a", bg2: "music-bg2.m4a", bg3: "music-bg3.m4a",
+    bg4: "music-bg4.m4a", chinese: "music-chinese.m4a", choir: "music-choir.m4a",
+  };
+  const THEME_SONG = { tokyo: "chinese", dark: "choir" };   // a theme can pick the first song
+  const GAME_LEVEL = 0.3;                                    // 30 % inside games
+  const M = { on: false, duck: 1, cur: null, gain: null, el: null, starting: false };
+  const mLevel = () => (S.music ? Math.max(0, Math.min(100, S.musicVol)) / 100 * 0.55 * M.duck : 0);
   function mGain(a) {
     if (!M.gain || M.gain.context !== a) { M.gain = a.createGain(); M.gain.gain.value = 0; M.gain.connect(a.destination); }
     return M.gain;
@@ -107,72 +113,80 @@ window.GN = (function () {
     const g = M.gain.gain, n = ctx.currentTime;
     g.cancelScheduledValues(n); g.setValueAtTime(g.value, n); g.linearRampToValueAtTime(v, n + (t == null ? 0.9 : t));
   }
-  function mPos() {   // where the song is right now (seconds)
-    if (!M.cur) return 0;
-    if (M.el) return M.el.currentTime || 0;
-    if (M.node && ctx) return (M.off + ctx.currentTime - M.t0) % TRACKS[M.cur].loop;
-    return 0;
+  // the order of songs for this visit (theme song first, the rest shuffled)
+  function mState() {
+    let st = null; try { st = JSON.parse(sessionStorage.getItem("gn_music") || "null"); } catch {}
+    if (!st || !Array.isArray(st.order) || !st.order.every((k) => SONGS[k])) {
+      const first = THEME_SONG[S.theme] || "main";
+      const rest = Object.keys(SONGS).filter((k) => k !== first).sort(() => Math.random() - 0.5);
+      st = { order: [first, ...rest], i: 0, pos: 0, at: Date.now() };
+    }
+    return st;
   }
-  function mSave() {
-    if (!M.cur) return;
-    try { sessionStorage.setItem("gn_mpos", JSON.stringify({ track: M.cur, pos: mPos(), at: Date.now() })); } catch {}
+  function mSave(st) {
+    st = st || mState();
+    if (M.el && M.cur) { st.i = st.order.indexOf(M.cur); st.pos = M.el.currentTime || 0; st.at = Date.now(); }
+    try { sessionStorage.setItem("gn_music", JSON.stringify(st)); } catch {}
   }
-  function mStop(fadeT) {
-    const el = M.el, node = M.node;
-    M.cur = null; M.el = null; M.node = null;
-    mFade(0, fadeT == null ? 0.5 : fadeT);
-    setTimeout(() => { try { if (el) el.pause(); } catch {} try { if (node) node.stop(); } catch {} }, 600);
+  function mStop(t) {
+    const el = M.el; M.el = null; M.cur = null;
+    mFade(0, t == null ? 0.4 : t);
+    setTimeout(() => { try { el && el.pause(); } catch {} }, 500);
   }
-  async function mStart(name) {
-    const a = ctx; if (!a || a.state !== "running" || M.loading) return;
-    const T = TRACKS[name];
-    let off = 0;
-    try { const r = JSON.parse(sessionStorage.getItem("gn_mpos") || "null"); if (r && r.track === name) off = (r.pos + (Date.now() - r.at) / 1000) % T.loop; } catch {}
-    const g = mGain(a);
-    M.loading = true;
-    try {
-      if (name === "game") {         // short loop: decoded in memory, so it repeats without a gap
-        if (!M.buf[name]) { const r = await fetch(T.src); M.buf[name] = await a.decodeAudioData(await r.arrayBuffer()); }
-        if (M.want !== name) return;
-        const n = a.createBufferSource(); n.buffer = M.buf[name]; n.loop = true; n.loopStart = 0; n.loopEnd = Math.min(T.loop, n.buffer.duration);
-        n.connect(g); n.start(0, off % n.loopEnd);
-        M.node = n; M.t0 = a.currentTime; M.off = off % n.loopEnd;
-      } else {                      // long song: streamed
-        const el = new Audio(T.src); el.loop = true; el.preload = "auto"; el.crossOrigin = "anonymous";
-        const src = a.createMediaElementSource(el); src.connect(g);
-        // jump to the saved spot once the phone knows the song length (play() must stay right inside the tap)
-        if (off > 0.5) el.addEventListener("loadedmetadata", () => { try { el.currentTime = off; } catch {} }, { once: true });
-        await el.play();
-        if (M.want !== name) { el.pause(); return; }
-        M.el = el;
-      }
-      M.cur = name;
-      mFade(mLevel(), 1.2);
-    } catch (e) { /* the phone said no (no tap yet): try again on the next tap */ }
-    finally { M.loading = false; }
+  function mPlay(st) {
+    const a = ctx; if (!a || a.state !== "running" || M.starting) return;
+    const key = st.order[((st.i % st.order.length) + st.order.length) % st.order.length];
+    const el = new Audio(SONGS[key]); el.preload = "auto"; el.crossOrigin = "anonymous";
+    a.createMediaElementSource(el).connect(mGain(a));
+    // continue where it was (as if it kept playing while the page changed)
+    const off = st.pos + (Date.now() - st.at) / 1000;
+    if (off > 0.5) el.addEventListener("loadedmetadata", () => {
+      if (off < el.duration - 1) { try { el.currentTime = off; } catch {} } else next();
+    }, { once: true });
+    const next = () => {
+      if (M.el !== el) return;
+      const s2 = mState(); s2.i = (s2.order.indexOf(key) + 1) % s2.order.length; s2.pos = 0; s2.at = Date.now();
+      try { sessionStorage.setItem("gn_music", JSON.stringify(s2)); } catch {}
+      M.el = null; M.cur = null; try { el.pause(); } catch {}
+      mPlay(s2);
+    };
+    el.addEventListener("ended", next);
+    el.addEventListener("error", () => setTimeout(next, 1500));
+    M.starting = true;
+    el.play().then(() => {
+      M.el = el; M.cur = key; mFade(mLevel(), 1.2);
+      st.i = st.order.indexOf(key); st.pos = el.currentTime || 0; st.at = Date.now(); mSave(st);
+    }).catch(() => {}).finally(() => { M.starting = false; });
   }
   function musicApply() {
+    const want = S.music && M.on && !document.hidden;
+    if (!want) { if (M.el) { mSave(); mStop(); } return; }
     if (!ctx || ctx.state !== "running") return;
-    const want = S.music && !document.hidden ? M.want : null;
-    if (want === M.cur) { if (M.cur) mFade(mLevel(), 0.3); return; }
-    const had = !!M.cur;
-    if (had) { mSave(); mStop(); }
-    if (want) setTimeout(() => mStart(want), had ? 450 : 0);
+    if (M.el) { mFade(mLevel(), 0.6); return; }
+    mPlay(mState());
   }
-  // which song this page wants: GN.music("main" | "game" | null)
-  function music(name) { M.want = TRACKS[name] ? name : null; musicApply(); }
-  function pageTrack() {
-    const b = document.body; if (!b) return null;
-    if (b.dataset.music) return b.dataset.music === "manual" ? M.want : (TRACKS[b.dataset.music] ? b.dataset.music : null);
-    if (/admin\.html/.test(location.pathname)) return null;
-    const g = b.dataset.game;
-    if (g === "hot-potato") return null;          // the ticking bomb is the music there
-    return g ? "game" : "main";
+  // pages: GN.music(true | false, duck)  duck = 1 on menus, 0.3 in games
+  function music(on, duck) {
+    M.on = !!on; if (duck != null) M.duck = duck;
+    musicApply();
   }
-  const initMusic = () => { M.want = pageTrack(); musicApply(); };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initMusic); else initMusic();
-  document.addEventListener("visibilitychange", () => { if (document.hidden) { mSave(); if (M.cur) mStop(0.2); } else musicApply(); });
-  window.addEventListener("pagehide", mSave);
+  function pageMusic() {
+    const b = document.body; if (!b) return;
+    if (b.dataset.music === "manual") return;               // the room page decides itself
+    if (/admin\.html/.test(location.pathname)) return music(false);
+    music(true, b.dataset.game ? GAME_LEVEL : 1);
+  }
+  // try to start without a touch (works on computers and phones that allow it)
+  function tryAutoplay() {
+    if (!S.music) return;
+    try { const a = audio(); if (a && a.state !== "running") a.resume().then(musicApply).catch(() => {}); else musicApply(); } catch {}
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { pageMusic(); tryAutoplay(); });
+  else { pageMusic(); tryAutoplay(); }
+  ["touchstart", "click"].forEach((ev) => document.addEventListener(ev, () => { if (S.music) { audio(); musicApply(); } }, { capture: true, passive: true }));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { mSave(); if (M.el) mStop(0.2); } else musicApply(); });
+  window.addEventListener("pagehide", () => mSave());
+  const GAME_MUSIC_LEVEL = GAME_LEVEL;
 
   // soft click on every big button
   document.addEventListener("click", (e) => { const b = e.target.closest(".btn"); if (b && !b.disabled) play("tap"); }, true);
@@ -258,12 +272,18 @@ window.GN = (function () {
     neon:     { name: "Neon",     bg1: "#060818", bg2: "#24094f", orbs: ["#00e5ff", "#ff2bd6", "#7c4dff"] },
     sunset:   { name: "Sunset",   bg1: "#22081a", bg2: "#6e2416", orbs: ["#ff8a3d", "#ff4f7b", "#ffd166"] },
     ocean:    { name: "Ocean",    bg1: "#031423", bg2: "#0c4257", orbs: ["#34c79a", "#4fc3ff", "#6f95ff"] },
+    // picture themes (background art + their own floating particles)
+    tokyo:    { name: "Tokyo",    bg1: "#140826", bg2: "#3a1146", orbs: ["#ff4f7b", "#7ee0ff", "#ffd37a"], art: "theme-tokyo.svg", fx: "petals" },
+    science:  { name: "Science",  bg1: "#030b16", bg2: "#0a2a4a", orbs: ["#4fc3ff", "#34c79a", "#7ee0ff"], art: "theme-science.svg", fx: "bubbles" },
+    elements: { name: "Elements", bg1: "#0d0a16", bg2: "#2a1d3a", orbs: ["#ff9a3d", "#4fc3ff", "#34c79a"], art: "theme-elements.svg", fx: "embers" },
+    dark:     { name: "Dark",     bg1: "#040306", bg2: "#140914", orbs: ["#5a3a6e", "#ff3b4f", "#2a1a33"], art: "theme-dark.svg", fx: "fog" },
   };
   function applyTheme() {
     const t = THEMES[S.theme] ? S.theme : "midnight";
     const T = THEMES[t], r = document.documentElement;
     r.dataset.theme = t;
     r.style.setProperty("--bg1", T.bg1); r.style.setProperty("--bg2", T.bg2);
+    r.style.setProperty("--art", T.art ? `url("${T.art}")` : "none");
     r.style.setProperty("--orb1", T.orbs[0]); r.style.setProperty("--orb2", T.orbs[1]); r.style.setProperty("--orb3", T.orbs[2]);
     r.style.background = `linear-gradient(160deg, ${T.bg1}, ${T.bg2}) fixed ${T.bg1}`;
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = T.bg1;
@@ -357,12 +377,40 @@ window.GN = (function () {
   body.t-fun .gn-bg, body.t-curiosity .gn-bg, body.t-spicy .gn-bg, body.t-adult .gn-bg, body.t-mine .gn-bg, body.p-mine .gn-bg, body.hot .gn-bg, body.boom .gn-bg { opacity: .45; }
   html[data-calm] *, html[data-calm] *::before, html[data-calm] *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; }
   html[data-big] main { zoom: 1.12; width: calc(100vw / 1.12); }
-  @media (prefers-reduced-motion: reduce) { .gn-bg .orb, .gn-bg .st { animation: none; } .screen.active { animation: none !important; } }`;
+  .gn-bg .art { position: absolute; inset: 0; width: auto; height: auto; border-radius: 0; opacity: 1; animation: none; background: var(--art) center bottom / cover no-repeat; }
+  .gn-bg .shade { position: absolute; inset: 0; width: auto; height: auto; background: linear-gradient(180deg, rgba(0,0,0,.12) 0%, rgba(0,0,0,.42) 38%, rgba(0,0,0,.42) 70%, rgba(0,0,0,.2) 100%); }
+  .gn-bg .fx { position: absolute; top: 0; pointer-events: none; will-change: transform; }
+  .gn-bg .petal { width: 10px; height: 7px; border-radius: 80% 10% 80% 10%; background: #ffb3cf; opacity: .8; animation: gnFall linear infinite; }
+  @keyframes gnFall { from { transform: translate(0, -8vh) rotate(0); } 50% { transform: translate(var(--dx), 50vh) rotate(260deg); } to { transform: translate(calc(var(--dx) * -.5), 108vh) rotate(540deg); } }
+  .gn-bg .bubble { border-radius: 50%; border: 1.5px solid rgba(126,224,255,.45); background: rgba(126,224,255,.06); animation: gnRise linear infinite; }
+  @keyframes gnRise { from { transform: translate(0, 108vh); opacity: 0; } 10% { opacity: 1; } 50% { transform: translate(var(--dx), 50vh); } 90% { opacity: .8; } to { transform: translate(0, -8vh); opacity: 0; } }
+  .gn-bg .ember { width: 4px; height: 4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px 2px var(--c); animation: gnRise linear infinite; }
+  .gn-bg .fog { width: 140vw; height: 30vh; left: -20vw; border-radius: 50%; background: radial-gradient(closest-side, rgba(120,80,150,.18), transparent); animation: gnFog ease-in-out infinite alternate; }
+  @keyframes gnFog { from { transform: translateX(-15vw); } to { transform: translateX(15vw); } }
+  @media (prefers-reduced-motion: reduce) { .gn-bg .orb, .gn-bg .st, .gn-bg .fx { animation: none; } .screen.active { animation: none !important; } }`;
   const lk = document.createElement("style"); lk.id = "gn-look-css"; lk.textContent = lookCSS; document.head.appendChild(lk);
 
   function addBackground() {
-    if (!S.anim || S.calm || document.querySelector(".gn-bg") || document.documentElement.dataset.nobg !== undefined) return;
+    const T = THEMES[S.theme] || THEMES.midnight;
+    const moving = S.anim && !S.calm;
+    if ((!moving && !T.art) || document.querySelector(".gn-bg") || document.documentElement.dataset.nobg !== undefined) return;
     const bg = document.createElement("div"); bg.className = "gn-bg"; bg.setAttribute("aria-hidden", "true");
+    const R = (a, b) => (a + Math.random() * (b - a)).toFixed(1);
+    if (T.art) {            // picture theme: the art, a shade so text stays readable, and its particles
+      let h = `<div class="art"></div><div class="shade"></div>`;
+      if (moving) {
+        const n = { petals: 18, bubbles: 14, embers: 22, fog: 4 }[T.fx] || 0;
+        for (let i = 0; i < n; i++) {
+          if (T.fx === "petals") h += `<i class="fx petal" style="left:${R(-5, 100)}%;--dx:${R(-60, 60)}px;animation-duration:${R(9, 16)}s;animation-delay:-${R(0, 16)}s;transform-origin:center;scale:${R(.7, 1.3)}"></i>`;
+          if (T.fx === "bubbles") { const z = R(6, 18); h += `<i class="fx bubble" style="left:${R(0, 100)}%;width:${z}px;height:${z}px;--dx:${R(-30, 30)}px;animation-duration:${R(12, 22)}s;animation-delay:-${R(0, 22)}s"></i>`; }
+          if (T.fx === "embers") h += `<i class="fx ember" style="left:${R(0, 100)}%;--dx:${R(-40, 40)}px;--c:${["#ff9a3d", "#ffd37a", "#4fc3ff", "#cdeee8", "#ff4f1f"][i % 5]};animation-duration:${R(7, 14)}s;animation-delay:-${R(0, 14)}s"></i>`;
+          if (T.fx === "fog") h += `<i class="fx fog" style="top:${R(10, 85)}%;animation-duration:${R(14, 24)}s;animation-delay:-${R(0, 20)}s"></i>`;
+        }
+      }
+      bg.innerHTML = h;
+      if (document.body) document.body.prepend(bg);
+      return;
+    }
     let h = `<i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i>`;
     for (let i = 0; i < 26; i++) {
       const s = (Math.random() * 2 + 1.5).toFixed(1);
@@ -411,11 +459,11 @@ window.GN = (function () {
 
   function setLook(k, v) {
     set(k, v);
-    if (k === "theme") applyTheme();
+    if (k === "theme") { applyTheme(); const b = document.querySelector(".gn-bg"); if (b) b.remove(); addBackground(); }
     if (k === "music" || k === "musicVol") { if (v && k === "music") audio(); musicApply(); }
+    if (k === "theme") { try { const st = JSON.parse(sessionStorage.getItem("gn_music") || "null"); if (!st || !M.el) sessionStorage.removeItem("gn_music"); } catch {} }
     if (k === "calm" || k === "big") applyFlags();
-    if (k === "calm") { const b = document.querySelector(".gn-bg"); if (b && v) b.remove(); if (!v) addBackground(); }
-    if (k === "anim") { const b = document.querySelector(".gn-bg"); if (b) b.remove(); if (v) addBackground(); }
+    if (k === "calm" || k === "anim") { const b = document.querySelector(".gn-bg"); if (b) b.remove(); addBackground(); }
   }
 
   // ---------- keep the screen on during games ----------
@@ -566,7 +614,8 @@ window.GN = (function () {
   const stats = () => readJSON("gn_stats", {});
   const recent = () => readJSON("gn_recent", []);
 
-  const musicState = () => ({ want: M.want, cur: M.cur, pos: +mPos().toFixed(2), level: M.gain ? +M.gain.gain.value.toFixed(2) : 0 });
-  return { VERSION, music, musicState, lockInfo, vol, get, set: setLook, buzz, play: playAll, coin, coinSetup, confetti, THEMES, DEFAULTS,
+  const musicState = () => ({ on: M.on, duck: M.duck, cur: M.cur, pos: M.el ? +M.el.currentTime.toFixed(2) : 0, level: M.gain ? +M.gain.gain.value.toFixed(3) : 0 });
+  const _musicSeek = (t) => { if (M.el) M.el.currentTime = t; };
+  return { VERSION, music, musicState, _musicSeek, lockInfo, vol, get, set: setLook, buzz, play: playAll, coin, coinSetup, confetti, THEMES, DEFAULTS,
            custom, customGet, customSet, editCustom, mineLabel, played, stat, stats, recent };
 })();

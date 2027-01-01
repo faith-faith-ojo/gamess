@@ -790,7 +790,7 @@ function checkHost() {
 
 function render() {
   // music: only the host's phone plays it (6 phones out of sync sounds bad)
-  GN.music(room && isHost() ? (room.phase === "playing" ? "game" : "main") : null);
+  GN.music(!!(room && isHost()), room && room.phase === "playing" ? 0.3 : 1);
   if (!code) return;
   if (room === undefined) return;               // still loading
   if (room === null) return leaveLocal("That room was closed.");

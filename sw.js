@@ -1,12 +1,12 @@
 // Offline support for the Game Night hub.
 // NETWORK FIRST: always get the newest files when online, use the cache only when offline.
 // Change CACHE to a new name after big updates (gn-v2, gn-v3, ...).
-const CACHE = "gn-v28";
+const CACHE = "gn-v29";
 const FILES = [
   "./", "index.html", "manifest.json",
   "icon-192.png", "icon-512.png", "apple-touch-icon.png", "favicon-64.png",
   "bagel-fat-one.woff2", "nunito-800.woff2", "nunito-900.woff2",
-  "imposter.html", "words.js", "truth-or-dare.html", "never-have-i-ever.html", "nhie-statements.js", "most-likely-to.html", "mlt-questions.js", "hot-potato.html", "hp-categories.js", "paranoia.html", "paranoia-questions.js", "rules.js", "avatar.js", "character.html", "room.html", "gn.js", "settings.html", "stats.html", "admin.html", "login.html", "net.js", "qrcode.js",
+  "imposter.html", "words.js", "truth-or-dare.html", "never-have-i-ever.html", "nhie-statements.js", "most-likely-to.html", "mlt-questions.js", "hot-potato.html", "hp-categories.js", "paranoia.html", "paranoia-questions.js", "rules.js", "avatar.js", "character.html", "room.html", "gn.js", "settings.html", "stats.html", "admin.html", "login.html", "theme-tokyo.svg", "theme-science.svg", "theme-elements.svg", "theme-dark.svg", "net.js", "qrcode.js",
 ];
 
 self.addEventListener("install", (e) => {
